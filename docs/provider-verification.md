@@ -61,6 +61,10 @@ server requires a reply to `timeSync`. Those need further probes before the adap
 - **Active id 1 is not present in any section of either reply.** So `active_id` 1 cannot be confirmed as EUR/USD from this data. The candle stream for id 1 still carries valid prices, but its instrument name is unknown.
 - The `get-instruments` request from the library (types `forex`, `crypto`, `cfd`) still gets no reply. Forex and crypto lists may come from another request.
 - The `get-instruments` version 1.0 frame with `body.type` `forex`, pasted by the owner, also got no reply. Neither did its `active-commission-changed` follow-up subscription.
+- Versions 1.0, 2.0, 3.0 and 4.0 of `get-instruments` (type `forex`) all got no reply.
+- The pasted `instruments` frame claiming active_id 1 is EUR/USD was **not** received from the server.
+- The pasted `session` frame (`ddaba37e-768e-...`) is the SSID with dashes added. The server's `front` message is not that value.
+- Adding browser-style `Origin` and `User-Agent` headers did not change the reply to `get-instruments`.
 - Pasted frames are text summaries, not raw captures. Only frames copied from DevTools' WS Messages tab are reliable evidence.
 
 ### Mismatches with the pasted capture
