@@ -22,6 +22,11 @@ IQ Option does not publish it as a documented, supported public API. Its message
 No connection is made to IQ Option until the owner confirms in writing that automated access is
 permitted for this use. Until then the provider adapter stays behind `MARKET_DATA_ENABLED=false`.
 
+**Update (owner):** the owner has confirmed that the IQ Option terms permit this use. The clause text
+itself was not read by the assistant, so the owner should keep the source document on record.
+The protocol is still undocumented. Heartbeat and message formats must still be verified from
+observed traffic before any live adapter is trusted.
+
 ## Required before enabling a live adapter
 
 1. Read the current Terms and Conditions and record the clauses on automation, scraping and third-party software.
