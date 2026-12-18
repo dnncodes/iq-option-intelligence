@@ -1,0 +1,33 @@
+# Secrets and local configuration. Never commit these.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python
+backend/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+backend/build/
+backend/dist/
+
+# Node / frontend
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+
+# Runtime data and logs
+data/
+*.db
+*.sqlite3
+logs/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,60 @@
+"""Typed application configuration loaded from environment variables and .env.
+
+Secrets are wrapped in SecretStr so they never appear in reprs, logs or
+serialised responses. Only the backend reads these values.
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # Provider configuration. The endpoint is a candidate only; see docs/provider-verification.md.
+    iq_ws_endpoint: str = Field(default="wss://iqoption.com/echo/websocket")
+    iq_api_base: str = Field(default="https://iqoption.com/api/v1")
+    iq_ssid: SecretStr | None = None
+    iq_email: str | None = None
+    iq_password: SecretStr | None = None
+
+    # Live market data stays disabled until a provider adapter is verified and enabled.
+    market_data_enabled: bool = False
+
+    # Strategy engine thresholds.
+    min_strategy_convergence: int = Field(default=5, ge=1, le=7)
+    data_buffer_size: int = Field(default=100, ge=10, le=10_000)
+
+    # Infrastructure.
+    database_url: str = "sqlite:///./data/iq_intelligence.db"
+    redis_url: str | None = None
+    app_secret_key: SecretStr | None = None
+    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
+    log_level: str = "INFO"
+
+    @field_validator("iq_ws_endpoint")
+    @classmethod
+    def _must_be_wss(cls, value: str) -> str:
+        if not value.startswith("wss://"):
+            raise ValueError("IQ_WS_ENDPOINT must use wss://")
+        return value
+
+    @field_validator("iq_api_base")
+    @classmethod
+    def _must_be_https(cls, value: str) -> str:
+        if not value.startswith("https://"):
+            raise ValueError("IQ_API_BASE must use https://")
+        return value
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()

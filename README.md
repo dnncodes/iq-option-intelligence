@@ -1,2 +1,53 @@
-# iq-option-intelligence
-iq-option-intelligence
+# IQ Option AI Trading Intelligence
+
+Signal generation only. This platform does not place orders, does not manage accounts and does not
+guarantee any win rate. It is a recommendation tool, not financial advice.
+
+## Status
+
+**Phase 1: foundation.** The backend exposes health and configuration-status endpoints. The
+frontend shows backend connectivity. No market data, strategies or signals are implemented yet.
+See `docs/provider-verification.md` for why the live feed is disabled.
+
+## Layout
+
+```
+backend/    Python 3.11+ FastAPI service (settings, redacted logging, API)
+frontend/   React + TypeScript + Vite dashboard
+docs/       Provider verification and design notes
+```
+
+## Setup
+
+Backend (PowerShell):
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Frontend (PowerShell, in a second terminal):
+
+```powershell
+cd frontend
+npm install
+npm test
+npm run build
+npm run dev
+```
+
+Open http://localhost:5173. The dev server proxies `/api` to the backend on 127.0.0.1:8000.
+
+## Configuration
+
+Copy `.env.example` to `.env` and fill it in locally. `.env` is git-ignored. Secrets are never
+returned by the API and are redacted in logs.
+
+## Security
+
+- Credentials stay on the backend. The browser never receives session values.
+- `/api/config/status` reports whether a credential is set, never its value.
+- Do not commit `.env` or paste session tokens into chat or issues.
