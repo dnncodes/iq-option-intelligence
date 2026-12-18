@@ -1,6 +1,6 @@
 # Strategy 1: moving-average crossover (EvertonScript)
 
-Status: **implemented as a pure function, not yet registered.** The price source is not yet chosen, and it must be confirmed before the strategy is loaded into `strategy_1`.
+Status: **registered in slot `strategy_1`.** The price source is the close of completed candles.
 
 ## Security note
 
@@ -26,7 +26,7 @@ Implemented in `backend/app/strategies/strategy_1.py`.
 - **Duplicate conditions.** Each condition is assigned twice. The second assignment wins, so the `not (...)` clauses in the first assignments are not part of the rule.
 - **15-minute high and low plot.** The `m15` block plots the high and low of the 15-minute candle. It is a level overlay with no direction, so it is excluded from the signal.
 - **Other instrument blocks.** The script has three `instrument{...}` declarations and some unused inputs, including `Exibir_tracamento`. Their only effect is display, so they are excluded.
-- **Price source.** `inputs[MaValue]` depends on a list of titles that was not supplied. The source is a parameter, and no default is claimed.
+- **Price source.** `inputs[MaValue]` depends on a list of titles that was not supplied. The owner chose the close price, so the template uses the close of completed candles.
 
 ## Review points
 
@@ -41,5 +41,5 @@ Implemented in `backend/app/strategies/strategy_1.py`.
 
 ## Open items
 
-- Confirm the price source, and the list of titles behind `inputs[MaValue]`.
-- Register the strategy in the registry once the source is confirmed, and check that the live candle feed supplies closed candles.
+- Check that the live candle feed supplies completed candles in order. The template ignores any candle still forming.
+- Confirm the script's list of source titles matches close, as chosen by the owner.

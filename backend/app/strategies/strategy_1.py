@@ -21,9 +21,17 @@ template's list of source titles was not supplied, so no default is claimed.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from datetime import datetime
 
-from app.contracts.models import Direction
+from app.contracts.models import (
+    Candle,
+    DataQuality,
+    Direction,
+    MarketCategory,
+    StrategyResult,
+    Timeframe,
+)
 
 FAST_PERIOD = 1
 SLOW_PERIOD = 34
@@ -92,3 +100,78 @@ def crossover_direction(
     if d_now < s_now and d_prev > s_prev:
         return Direction.SELL
     return Direction.NEUTRAL
+
+
+# ---------------------------------------------------------------------------
+# Registry template. Price source is the CLOSE of completed candles.
+# ---------------------------------------------------------------------------
+
+STRATEGY_ID = "strategy_1"
+STRATEGY_NAME = "Moving-average crossover (EvertonScript)"
+STRATEGY_VERSION = "1.0.0"
+
+CandleProvider = Callable[[int, Timeframe], list[Candle]]
+
+
+class Strategy1Template:
+    """Registry template. Reads completed candles and reports the crossover."""
+
+    strategy_id = STRATEGY_ID
+    name = STRATEGY_NAME
+    version = STRATEGY_VERSION
+
+    def __init__(
+        self, candle_provider: CandleProvider, category: MarketCategory = MarketCategory.SPOT
+    ) -> None:
+        self._provider = candle_provider
+        self._category = category
+
+    def evaluate(self, instrument_id: int, timeframe: Timeframe, now: datetime) -> StrategyResult:
+        candles = [c for c in self._provider(instrument_id, timeframe) if c.is_complete]
+        candles.sort(key=lambda c: c.open_time)
+        closes = [c.close for c in candles]
+        direction = crossover_direction(closes)
+        if candles:
+            candle_ts = candles[-1].open_time
+        else:
+            candle_ts = now
+        if candle_ts > now:
+            candle_ts = now
+
+        if direction is Direction.UNAVAILABLE:
+            return StrategyResult(
+                strategy_id=STRATEGY_ID,
+                strategy_name=STRATEGY_NAME,
+                strategy_version=STRATEGY_VERSION,
+                instrument_id=instrument_id,
+                market_category=self._category,
+                timeframe=timeframe,
+                candle_timestamp=candle_ts,
+                calculation_timestamp=now,
+                direction=Direction.UNAVAILABLE,
+                signal_state="INACTIVE",
+                confirmation_status="NOT_APPLICABLE",
+                rejection_reasons=(f"needs {MIN_CANDLES} completed candles, have {len(closes)}",),
+                validity=False,
+                data_quality=DataQuality.INCOMPLETE,
+                strategy_score=None,
+            )
+
+        active = direction in (Direction.BUY, Direction.SELL)
+        return StrategyResult(
+            strategy_id=STRATEGY_ID,
+            strategy_name=STRATEGY_NAME,
+            strategy_version=STRATEGY_VERSION,
+            instrument_id=instrument_id,
+            market_category=self._category,
+            timeframe=timeframe,
+            candle_timestamp=candle_ts,
+            calculation_timestamp=now,
+            direction=direction,
+            signal_state="ACTIVE" if active else "INACTIVE",
+            confirmation_status="NOT_APPLICABLE",
+            rejection_reasons=(),
+            validity=True,
+            data_quality=DataQuality.HEALTHY,
+            strategy_score=None,  # uncalibrated: no score is invented
+        )
