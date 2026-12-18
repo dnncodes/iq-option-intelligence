@@ -3,9 +3,14 @@
     Start the backend API and the frontend dev server with one command.
 
 .DESCRIPTION
-    Run from anywhere:   .\scripts\dev.ps1
-    Stop both:           .\scripts\dev.ps1 -Stop
+    Run the app:                 .\scripts\dev.ps1
+    Run the app and record data: .\scripts\dev.ps1 -Record
+    Stop everything:             .\scripts\dev.ps1 -Stop
     Logs are written to .run\logs\.
+
+    -Record starts the market recorder, which fetches live one-second bars from IQ Option
+    into backend\data\iq_intelligence.db. It needs IQ_SSID in .env. Let it run for as
+    long as you want data; Strategy 1 needs about 39 uninterrupted minutes.
 
     Each process is stopped as a whole tree. The Windows virtualenv launches a child
     python.exe, and stopping only the parent would leave the API running.
@@ -13,6 +18,7 @@
 [CmdletBinding()]
 param(
     [switch]$Stop,
+    [switch]$Record,
     [switch]$NoBrowser
 )
 
@@ -30,7 +36,7 @@ $webUrl      = "http://localhost:5173/"
 function Stop-Services {
     if (-not (Test-Path $pidFile)) { Write-Host "Nothing to stop."; return }
     $saved = Get-Content $pidFile -Raw | ConvertFrom-Json
-    foreach ($name in "backend", "frontend") {
+    foreach ($name in "recorder", "backend", "frontend") {
         $id = $saved.$name
         if (-not $id) { continue }
         # /T stops the whole process tree; /F forces it. A missing process is not an error.
@@ -66,6 +72,14 @@ if (-not (Test-Path (Join-Path $frontendDir "node_modules"))) {
 if (Test-Path $pidFile) {
     throw "Already running. Stop it first with: .\scripts\dev.ps1 -Stop"
 }
+if ($Record) {
+    # Check that the key is present without printing its value.
+    $envFile = Join-Path $root ".env"
+    $hasSsid = (Test-Path $envFile) -and ((Get-Content $envFile) -match '^IQ_SSID=\S+')
+    if (-not $hasSsid) {
+        throw "Recording needs IQ_SSID in .env (see the setup guide). Nothing was started."
+    }
+}
 
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 
@@ -83,7 +97,17 @@ $web = Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "npm run dev" `
     -RedirectStandardError (Join-Path $logDir "frontend.err.log") `
     -WindowStyle Hidden -PassThru
 
-@{ backend = $api.Id; frontend = $web.Id } | ConvertTo-Json | Set-Content -Path $pidFile -Encoding utf8
+$state = @{ backend = $api.Id; frontend = $web.Id }
+if ($Record) {
+    $rec = Start-Process -FilePath $python `
+        -ArgumentList "-m", "app.recorder", "--health-interval", "300" `
+        -WorkingDirectory $backendDir `
+        -RedirectStandardOutput (Join-Path $logDir "recorder.log") `
+        -RedirectStandardError (Join-Path $logDir "recorder.err.log") `
+        -WindowStyle Hidden -PassThru
+    $state.recorder = $rec.Id
+}
+$state | ConvertTo-Json | Set-Content -Path $pidFile -Encoding utf8
 
 $apiReady = Wait-Until $apiUrl 30
 $webReady = Wait-Until $webUrl 60
@@ -91,6 +115,7 @@ $webReady = Wait-Until $webUrl 60
 Write-Host ""
 Write-Host ("Backend API   : {0}  ({1})" -f "http://127.0.0.1:8000", $(if ($apiReady) { "ready" } else { "NOT READY, see $logDir\backend.err.log" }))
 Write-Host ("Frontend      : {0}  ({1})" -f $webUrl, $(if ($webReady) { "ready" } else { "NOT READY, see $logDir\frontend.err.log" }))
+if ($Record) { Write-Host "Recorder      : running, health lines every 5 minutes in $logDir\recorder.log" }
 Write-Host "Logs          : $logDir"
 Write-Host "Stop both     : .\scripts\dev.ps1 -Stop"
 
