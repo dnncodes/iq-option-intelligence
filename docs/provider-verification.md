@@ -46,6 +46,19 @@ server requires a reply to `timeSync`. Those need further probes before the adap
 - Possible causes: the library is out of date for the current server; a handshake step is missing;
   or the reply uses a name we did not capture. These are not yet distinguished.
 
+### Candle stream (verified, 2026-12-18)
+
+- Sent: `{"name":"subscribeMessage","msg":{"name":"candle-generated","params":{"routingFilters":{"active_id":1,"size":1}}}}`
+- Received: 56 `candle-generated` frames in 15 s. Step between frames is 0 s or 1 s. `size` 1 means 1-second candles.
+- Fields seen: `active_id, ask, at, bid, close, from, id, max, min, open, phase, size, to, volume`.
+- Prices for `active_id` 1 were around 1.068, consistent with EUR/USD. The instrument name for `active_id` 1 is still not verified. It must come from the instrument list, which we have not yet retrieved.
+
+### Mismatches with the pasted capture
+
+- The pasted note said the session `id` equals the SSID. The live `front` message is a 36-character string that does **not** equal the SSID.
+- The pasted candle frame omits `ask`, `bid`, `id` and `phase`. The live frame has them.
+- The pasted `profile` was abbreviated, and it included an account identifier. Neither is recorded here.
+
 ### Browser network notes (pasted by owner)
 
 The notes describe analytics endpoints (`event.iqoption.com`, telemetry, version check) and say
