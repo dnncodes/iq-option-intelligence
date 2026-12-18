@@ -84,6 +84,13 @@ server requires a reply to `timeSync`. Those need further probes before the adap
 - With the `authenticate` frame, `initialization-data` and `resources.get-resources` reply. `get-instruments` still gets no reply, for versions 1.0, 2.0, 4.0 and with the browser's envelope (`local_time` included).
 - Candle subscription still works. It did not require authentication.
 
+### Live adapter check (2026-12-18)
+
+- Adapter `backend/app/market/iq_adapter.py`, built only on the verified formats above.
+- Catalogue fetch: 286 entries. Active 1861 (`front.EURUSD-op`) present.
+- Live run of 20 seconds on active 1861: state LIVE, 77 bars, 0 rejected, 0 dropped, 0 reconnects. Clean stop.
+- Heartbeat is not replied to, because its format is unverified. Stalls are detected by silence (15 s by default).
+
 ### Mismatches with the pasted capture
 
 - The pasted note said the session `id` equals the SSID. The live `front` message is a 36-character string that does **not** equal the SSID.
