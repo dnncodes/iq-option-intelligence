@@ -60,6 +60,8 @@ server requires a reply to `timeSync`. Those need further probes before the adap
 - Each active is keyed by its string id under `actives`, with fields such as `id`, `description`, `exchange`, `enabled`, `is_suspended`, `group_id`, `minimal_bet`, `maximal_bet`, `deadtime`.
 - **Active id 1 is not present in any section of either reply.** So `active_id` 1 cannot be confirmed as EUR/USD from this data. The candle stream for id 1 still carries valid prices, but its instrument name is unknown.
 - The `get-instruments` request from the library (types `forex`, `crypto`, `cfd`) still gets no reply. Forex and crypto lists may come from another request.
+- The `get-instruments` version 1.0 frame with `body.type` `forex`, pasted by the owner, also got no reply. Neither did its `active-commission-changed` follow-up subscription.
+- Pasted frames are text summaries, not raw captures. Only frames copied from DevTools' WS Messages tab are reliable evidence.
 
 ### Mismatches with the pasted capture
 
