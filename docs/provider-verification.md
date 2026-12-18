@@ -17,6 +17,25 @@ IQ Option does not publish it as a documented, supported public API. Its message
 | Automated-access clause in terms | Not verified. The terms page is script-rendered and could not be read. |
 | Broker guidance on bots | IQ Option's own blog publishes a trading-bot guide, which is not the same as permission. |
 
+## Observed traffic (probe, 2026-12-18)
+
+Probed with the owner's session value from `.env`. Only frame shapes were recorded.
+
+| Step | Observed |
+|---|---|
+| Connect | Opens in about 2.4 s. |
+| Passive (no auth) | Server sends `timeSync` (int payload) about once per second and closes cleanly (code 1000) after about 11 s. |
+| Send `{"name":"ssid","msg":<value>}` | Replies `profile` (with `request_id`) and `front` (with `session_id`), then `timeSync`. |
+| Control: invalid session value | Replies `profile` without `request_id`, then closes (code 1000). No `front` message. |
+
+Interpretation: the real session produces a distinct reply. The control shows the difference is
+not caused by the connection itself. This is an observation, not a documented contract. The
+message names and the shape of the auth frame come from community libraries and were confirmed
+only by this probe.
+
+Not yet observed: instrument list, candles, tick subscription, heartbeat format, and whether the
+server requires a reply to `timeSync`. Those need further probes before the adapter can be built.
+
 ## Decision
 
 No connection is made to IQ Option until the owner confirms in writing that automated access is
