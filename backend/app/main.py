@@ -6,18 +6,32 @@ data, strategy or signal endpoints exist yet.
 
 from __future__ import annotations
 
+import sqlite3
 import time
 from typing import Literal
 
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
 from app.config import get_settings
-from app.dashboard import build_dashboard, expiration_seconds, open_readonly
+from app.dashboard import (
+    DatabaseMissingError,
+    build_dashboard,
+    expiration_seconds,
+    open_readonly,
+)
 from app.evaluation.replay import history_summary
 from app.logging_setup import configure_logging, register_secret
 from app.market.catalogue_sync import read_instruments
+
+
+def _open_or_503(database_url: str) -> sqlite3.Connection:
+    """Open the read-only database or answer 503 with a reason; never a silent empty result."""
+    try:
+        return open_readonly(database_url)
+    except (DatabaseMissingError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 def create_app() -> FastAPI:
@@ -66,43 +80,38 @@ def create_app() -> FastAPI:
         # Read-only catalogue with each symbol's latest scan. Never hits the provider.
         return read_instruments(settings.database_url)
 
+    # Plain def: these run in FastAPI's threadpool, so SQLite reads and the replay never
+    # block the event loop that serves health and catalogue requests.
     @app.get("/api/dashboard", tags=["market"])
-    async def dashboard(
+    def dashboard(
         asset: int = Query(default=1861, ge=1),
         timeframe: Literal["M1", "M5", "M15", "M30", "H1"] = "M1",
         expiration: Literal["1m", "2m", "3m", "5m", "10m", "15m"] = "3m",
     ) -> dict:
         # Read-only: derives every value from stored evidence; never contacts the provider.
-        conn = open_readonly(settings.database_url)
+        conn = _open_or_503(settings.database_url)
         try:
             return build_dashboard(conn, asset, timeframe, expiration, int(time.time()),
                                    settings.min_strategy_convergence)
         finally:
-            if conn is not None:
-                conn.close()
+            conn.close()
 
     @app.get("/api/performance", tags=["market"])
-    async def performance(
+    def performance(
         asset: int = Query(default=1861, ge=1),
         expiration: Literal["1m", "2m", "3m", "5m", "10m", "15m"] = "3m",
     ) -> dict:
-        conn = open_readonly(settings.database_url)
+        conn = _open_or_503(settings.database_url)
         try:
-            if conn is None:
-                summary_dict = {"decided": 0, "wins": 0, "losses": 0, "ties": 0,
-                                "unresolved": 0, "win_rate": None, "interval": None}
-            else:
-                s = history_summary(conn, asset, expiration_seconds(expiration))
-                interval = s.interval()
-                summary_dict = {"decided": s.decided, "wins": s.wins, "losses": s.losses,
-                                "ties": s.ties, "unresolved": s.unresolved,
-                                "win_rate": s.win_rate,
-                                "interval": list(interval) if interval else None}
+            s = history_summary(conn, asset, expiration_seconds(expiration))
         finally:
-            if conn is not None:
-                conn.close()
+            conn.close()
+        interval = s.interval()
         return {"asset": asset, "expiration": expiration, "strategy": "strategy_1",
-                "summary": summary_dict}
+                "summary": {"decided": s.decided, "wins": s.wins, "losses": s.losses,
+                            "ties": s.ties, "unresolved": s.unresolved,
+                            "win_rate": s.win_rate,
+                            "interval": list(interval) if interval else None}}
 
     return app
 

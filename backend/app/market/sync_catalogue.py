@@ -16,7 +16,7 @@ import sqlite3
 from collections import Counter
 from pathlib import Path
 
-from app.config import get_settings
+from app.config import get_settings, sqlite_path
 from app.logging_setup import configure_logging, register_secret
 from app.market.catalogue_sync import persist, rows_from
 from app.market.iq_adapter import fetch_catalogue
@@ -27,10 +27,7 @@ log = logging.getLogger(__name__)
 
 
 def _db_path(database_url: str) -> Path:
-    prefix = "sqlite:///"
-    if not database_url.startswith(prefix):
-        raise ValueError("only sqlite:/// URLs are supported")
-    path = Path(database_url[len(prefix):])
+    path = sqlite_path(database_url)
     path.parent.mkdir(parents=True, exist_ok=True)
     return path
 

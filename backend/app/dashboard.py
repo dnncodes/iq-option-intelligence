@@ -14,9 +14,9 @@ import sqlite3
 from collections import Counter
 from collections.abc import Sequence
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
+from app.config import sqlite_path
 from app.contracts.models import TIMEFRAME_SECONDS, Candle, Direction
 from app.evaluation.replay import history_summary
 from app.market.candles import SecondBar, SecondBarStore, aggregate
@@ -48,15 +48,16 @@ def expiration_seconds(expiration: str) -> int:
     return int(expiration[:-1]) * 60
 
 
-def open_readonly(database_url: str) -> sqlite3.Connection | None:
-    """Read-only connection, or None when the database does not exist yet."""
-    prefix = "sqlite:///"
-    if not database_url.startswith(prefix):
-        return None
-    path = Path(database_url[len(prefix):])
-    if not path.exists():
-        return None
-    return sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+class DatabaseMissingError(RuntimeError):
+    """The configured database file does not exist; the API reports 503, never empty data."""
+
+
+def open_readonly(database_url: str) -> sqlite3.Connection:
+    """Read-only connection. Never creates the file: a missing database is an error."""
+    path = sqlite_path(database_url)
+    if not path.is_file():
+        raise DatabaseMissingError("database file not found; the recorder has not run yet")
+    return sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)
 
 
 def _bars_since(conn: sqlite3.Connection, active_id: int, start: int) -> list[SecondBar]:
@@ -184,6 +185,13 @@ def build_dashboard(conn: sqlite3.Connection | None, active_id: int, timeframe: 
     s1 = strategy_1_status(conn, active_id, timeframe, last)
     strategies = [s1] + [_not_implemented(sid) for sid in STRATEGY_IDS[1:]]
     agreement = consensus(strategies, threshold)
+    # A consensus built on bars that stopped arriving is not a current signal.
+    live = feed["state"] == "LIVE"
+    final_direction = agreement["direction"] if live else None
+    if not live and agreement["direction"] is not None:
+        final_state = "FEED_NOT_LIVE"
+    else:
+        final_state = agreement["state"]
     # Top five needs five assets with results; only one asset is evaluated today.
     evaluated_assets = 1 if s1["status"] == STATUS_AVAILABLE else 0
     return {
@@ -195,8 +203,8 @@ def build_dashboard(conn: sqlite3.Connection | None, active_id: int, timeframe: 
         "strategies": strategies,
         "consensus": agreement,
         "final_signal": {
-            "direction": agreement["direction"],
-            "state": agreement["state"],
+            "direction": final_direction,
+            "state": final_state,
             "probability": probability_block(conn, active_id, expiration),
         },
         "top_opportunities": {

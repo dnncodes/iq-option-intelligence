@@ -16,7 +16,7 @@ import logging
 import sqlite3
 from pathlib import Path
 
-from app.config import get_settings
+from app.config import get_settings, sqlite_path
 from app.logging_setup import configure_logging
 from app.market.catalogue import EUR_USD
 from app.market.iq_adapter import IQLiveAdapter
@@ -26,10 +26,7 @@ log = logging.getLogger(__name__)
 
 
 def _db_path(database_url: str) -> Path:
-    prefix = "sqlite:///"
-    if not database_url.startswith(prefix):
-        raise ValueError("only sqlite:/// URLs are supported")
-    path = Path(database_url[len(prefix):])
+    path = sqlite_path(database_url)
     path.parent.mkdir(parents=True, exist_ok=True)
     return path
 

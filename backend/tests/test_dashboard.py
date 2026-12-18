@@ -116,3 +116,70 @@ def test_api_validates_parameters_and_reads_the_database(tmp_path, monkeypatch):
     perf = client.get("/api/performance?expiration=3m").json()
     assert perf["summary"]["decided"] >= 0
     get_settings.cache_clear()
+
+
+# --- regression tests for the review findings ---------------------------------
+
+from app import dashboard as dash_module  # noqa: E402
+from app.config import BACKEND_ROOT, sqlite_path  # noqa: E402
+
+
+def test_relative_database_path_resolves_from_backend_not_cwd(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)  # a different working directory must not change the file
+    assert sqlite_path("sqlite:///./data/iq_intelligence.db") == \
+        (BACKEND_ROOT / "data" / "iq_intelligence.db").resolve()
+    absolute = tmp_path / "x.db"
+    assert sqlite_path(f"sqlite:///{absolute.as_posix()}") == absolute
+
+
+def test_non_sqlite_url_is_rejected():
+    try:
+        sqlite_path("postgresql://host/db")
+    except ValueError:
+        return
+    raise AssertionError("non-sqlite URLs must be rejected")
+
+
+def test_open_readonly_refuses_to_create_a_missing_database(tmp_path):
+    missing = tmp_path / "absent.db"
+    try:
+        dash_module.open_readonly(f"sqlite:///{missing.as_posix()}")
+    except dash_module.DatabaseMissingError:
+        assert not missing.exists(), "a read must never create the database file"
+        return
+    raise AssertionError("missing database must raise, not return empty data")
+
+
+def test_api_answers_503_when_database_is_missing(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{(tmp_path / 'none.db').as_posix()}")
+    get_settings.cache_clear()
+    from app.main import create_app
+    client = TestClient(create_app())
+    for path in ("/api/dashboard", "/api/performance"):
+        response = client.get(path)
+        assert response.status_code == 503, path
+        assert "not found" in response.json()["detail"]
+    get_settings.cache_clear()
+
+
+def _all_buy(monkeypatch):
+    def available_buy(sid):
+        return {"strategy_id": sid, "name": sid, "status": "AVAILABLE",
+                "direction": "BUY", "reason": None}
+    monkeypatch.setattr(dash_module, "_not_implemented", available_buy)
+    monkeypatch.setattr(dash_module, "strategy_1_status",
+                        lambda *_a, **_k: available_buy("strategy_1"))
+
+
+def test_final_signal_is_withheld_when_the_feed_is_stale(tmp_path, monkeypatch):
+    _all_buy(monkeypatch)
+    conn = seeded_db(tmp_path / "s.db", minutes=60)
+    last = T0 + 60 * 60 - 1
+    stale = build_dashboard(conn, ASSET, "M1", "3m", last + 600, 5)
+    assert stale["consensus"]["direction"] == "BUY"
+    assert stale["final_signal"]["direction"] is None
+    assert stale["final_signal"]["state"] == "FEED_NOT_LIVE"
+    live = build_dashboard(conn, ASSET, "M1", "3m", last + 5, 5)
+    assert live["final_signal"]["direction"] == "BUY"
+    assert live["final_signal"]["state"] == "CONSENSUS"
+    conn.close()

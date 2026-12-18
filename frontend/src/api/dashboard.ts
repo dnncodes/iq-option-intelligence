@@ -42,7 +42,7 @@ export interface Dashboard {
   }
   final_signal: {
     direction: 'BUY' | 'SELL' | null
-    state: 'CONSENSUS' | 'NO_CONSENSUS'
+    state: 'CONSENSUS' | 'NO_CONSENSUS' | 'FEED_NOT_LIVE'
     probability: { value: number | null; reason: string; strategy_1_decided: number }
   }
   top_opportunities: { items: unknown[]; reason: string }

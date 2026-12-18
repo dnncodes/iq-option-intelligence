@@ -60,3 +60,20 @@ class Settings(BaseSettings):
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
     return Settings()
+
+
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
+
+
+def sqlite_path(database_url: str) -> Path:
+    """Filesystem path of a sqlite:/// URL.
+
+    Relative paths resolve against the backend folder, not the process working
+    directory, so the API, the recorder and the catalogue sync always open the
+    same file no matter where they are started from.
+    """
+    prefix = "sqlite:///"
+    if not database_url.startswith(prefix):
+        raise ValueError("only sqlite:/// URLs are supported")
+    raw = Path(database_url[len(prefix):])
+    return raw if raw.is_absolute() else (BACKEND_ROOT / raw).resolve()
