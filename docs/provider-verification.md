@@ -53,6 +53,14 @@ server requires a reply to `timeSync`. Those need further probes before the adap
 - Fields seen: `active_id, ask, at, bid, close, from, id, max, min, open, phase, size, to, volume`.
 - Prices for `active_id` 1 were around 1.068, consistent with EUR/USD. The instrument name for `active_id` 1 is still not verified. It must come from the instrument list, which we have not yet retrieved.
 
+### Instrument list (verified, 2026-12-18)
+
+- `api_option_init_all` (`msg` empty) replies `api_option_init_all_result`. Result sections: `binary` (272 actives), `turbo` (256), `currency`, `groups`, `is_buyback`.
+- `sendMessage` with `get-initialization-data` v3.0 replies `initialization-data`. Sections: `binary` (272), `turbo` (256), `blitz` (264).
+- Each active is keyed by its string id under `actives`, with fields such as `id`, `description`, `exchange`, `enabled`, `is_suspended`, `group_id`, `minimal_bet`, `maximal_bet`, `deadtime`.
+- **Active id 1 is not present in any section of either reply.** So `active_id` 1 cannot be confirmed as EUR/USD from this data. The candle stream for id 1 still carries valid prices, but its instrument name is unknown.
+- The `get-instruments` request from the library (types `forex`, `crypto`, `cfd`) still gets no reply. Forex and crypto lists may come from another request.
+
 ### Mismatches with the pasted capture
 
 - The pasted note said the session `id` equals the SSID. The live `front` message is a 36-character string that does **not** equal the SSID.
