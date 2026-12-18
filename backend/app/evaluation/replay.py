@@ -87,36 +87,66 @@ def load_bars(conn: sqlite3.Connection, active_id: int) -> list[SecondBar]:
     return repo.bars(active_id, rows[0], rows[1] + 1)
 
 
+@dataclass(frozen=True)
+class Prepared:
+    """Stored bars and their closed candles, loaded once and reused across parameter sets."""
+
+    by_second: dict[int, SecondBar]
+    candles: list[Candle]
+    first_second: int
+    last_second: int
+
+
+def prepare(conn: sqlite3.Connection, active_id: int) -> Prepared | None:
+    bars = load_bars(conn, active_id)
+    if not bars:
+        return None
+    store = SecondBarStore(max_seconds=len(bars) + 10)
+    for b in bars:
+        store.add(b)
+    candles = aggregate(store, active_id, TIMEFRAME, bars[-1].second + 1)
+    return Prepared(
+        by_second={b.second: b for b in bars},
+        candles=candles,
+        first_second=bars[0].second,
+        last_second=bars[-1].second,
+    )
+
+
+def run_prepared(
+    prepared: Prepared | None,
+    train_fraction: float = 0.5,
+    params: Params = SOURCE_PARAMS,
+) -> Report:
+    if prepared is None:
+        empty: dict[int, Summary] = {e: Summary(e) for e in EXPIRIES}
+        return Report(0, 0, 0, empty, empty)
+    signals = strategy_1_signals(prepared.candles, params)
+    labelled: list[Labelled] = [
+        label(s, prepared.by_second, e) for s in signals for e in EXPIRIES
+    ]
+    # One fixed time cutoff for every parameter set, so candidates share the same periods.
+    span = prepared.last_second - prepared.first_second
+    cutoff = prepared.first_second + int(span * train_fraction)
+    embargo = max(EXPIRIES) + 1
+    train = [r for r in labelled if r.signal.second < cutoff]
+    test = [r for r in labelled if r.signal.second >= cutoff + embargo]
+    return Report(
+        bars_stored=len(prepared.by_second),
+        candles_closed=sum(1 for c in prepared.candles if c.is_complete),
+        signals=len(signals),
+        train={e: summarise(train, e) for e in EXPIRIES},
+        test={e: summarise(test, e) for e in EXPIRIES},
+    )
+
+
 def run(
     conn: sqlite3.Connection,
     active_id: int,
     train_fraction: float = 0.5,
     params: Params = SOURCE_PARAMS,
 ) -> Report:
-    bars = load_bars(conn, active_id)
-    if not bars:
-        empty: dict[int, Summary] = {e: Summary(e) for e in EXPIRIES}
-        return Report(0, 0, 0, empty, empty)
-    store = SecondBarStore(max_seconds=len(bars) + 10)
-    for b in bars:
-        store.add(b)
-    now_second = bars[-1].second + 1
-    candles = aggregate(store, active_id, TIMEFRAME, now_second)
-    signals = strategy_1_signals(candles, params)
-    by_second = {b.second: b for b in bars}
-    labelled: list[Labelled] = [label(s, by_second, e) for s in signals for e in EXPIRIES]
-    # One fixed time cutoff for every parameter set, so candidates share the same periods.
-    cutoff = bars[0].second + int((bars[-1].second - bars[0].second) * train_fraction)
-    embargo = max(EXPIRIES) + 1
-    train = [r for r in labelled if r.signal.second < cutoff]
-    test = [r for r in labelled if r.signal.second >= cutoff + embargo]
-    return Report(
-        bars_stored=len(bars),
-        candles_closed=sum(1 for c in candles if c.is_complete),
-        signals=len(signals),
-        train={e: summarise(train, e) for e in EXPIRIES},
-        test={e: summarise(test, e) for e in EXPIRIES},
-    )
+    return run_prepared(prepare(conn, active_id), train_fraction, params)
 
 
 def _line(s: Summary) -> str:

@@ -6,7 +6,8 @@ Verified (see docs/provider-verification.md):
 - `sendMessage` / `get-initialization-data` v3.0 -> `initialization-data`, with actives keyed by id.
 
 Not used: heartbeat and timeSync replies, because their format is not verified.
-A stalled feed is detected by silence instead.
+A stalled feed is detected by the absence of CANDLE frames. Other traffic, such as the
+server's timeSync, does not count as proof that the candle stream is alive.
 
 The adapter refuses to start unless MARKET_DATA_ENABLED is on.
 """
@@ -161,6 +162,7 @@ class IQLiveAdapter:
         self._breaker = breaker or CircuitBreaker(max_failures=8)
         self._stall = stall_seconds
         self._reached_live = False
+        self._last_candle_at = 0.0
         self._stop = asyncio.Event()
         self.stores: dict[int, SecondBarStore] = {i: SecondBarStore(store_seconds) for i in ids}
         self.queue: asyncio.Queue[SecondBar] = asyncio.Queue(maxsize=max_queue)
@@ -188,8 +190,12 @@ class IQLiveAdapter:
                 self.state = AdapterState.AUTH_FAILED
                 log.error("authentication rejected; not retrying")
                 return
-            except (OSError, ConnectionClosed, TimeoutError, websockets.InvalidHandshake) as exc:
+            except (OSError, ConnectionClosed, TimeoutError, ValueError,
+                    websockets.InvalidHandshake) as exc:
                 log.warning("feed interrupted: %s", type(exc).__name__)
+            except Exception:
+                # Last resort: never let an unexpected error end a long run silently.
+                log.exception("unexpected feed error; reconnecting")
             if self._reached_live:
                 self._breaker.record_success()
                 attempt = 0
@@ -228,16 +234,17 @@ class IQLiveAdapter:
                 )
             self.state = AdapterState.LIVE
             self._reached_live = True
-            last_rx = time.monotonic()
+            self._last_candle_at = time.monotonic()
             while not self._stop.is_set():
                 try:
                     raw = await asyncio.wait_for(ws.recv(), 1.0)
                 except TimeoutError:
-                    if time.monotonic() - last_rx > self._stall:
-                        raise TimeoutError("feed stalled: no messages") from None
-                    continue
-                last_rx = time.monotonic()
-                self._handle(raw)
+                    raw = None
+                if raw is not None:
+                    self._handle(raw)
+                # Checked on every pass: frequent non-candle traffic must not hide a stall.
+                if time.monotonic() - self._last_candle_at > self._stall:
+                    raise TimeoutError("feed stalled: no candle frames")
         finally:
             await ws.close()
 
@@ -261,6 +268,7 @@ class IQLiveAdapter:
         store.add(bar)
         self.bars_received += 1
         self.last_bar_at = time.time()
+        self._last_candle_at = time.monotonic()
         try:
             self.queue.put_nowait(bar)
         except asyncio.QueueFull:

@@ -49,6 +49,15 @@ async def _health_log(adapter: IQLiveAdapter, repo: SecondBarRepository,
             )
 
 
+async def _settle(task: asyncio.Task, name: str, timeout: float = 10.0):
+    """Await a task during shutdown. A failure is logged and never stops the cleanup."""
+    try:
+        return await asyncio.wait_for(task, timeout)
+    except Exception:  # includes a task that did not finish in time
+        log.exception("%s task did not finish cleanly", name)
+        return None
+
+
 async def record(seconds: float | None, health_interval: float = 300.0) -> int:
     settings = get_settings()
     configure_logging(settings.log_level)
@@ -67,18 +76,19 @@ async def record(seconds: float | None, health_interval: float = 300.0) -> int:
     writer = asyncio.create_task(persist_bars(adapter, repo, stop))
     health = asyncio.create_task(_health_log(adapter, repo, stop, health_interval))
     try:
-        if seconds is None:
-            await asyncio.Event().wait()
-        else:
-            await asyncio.sleep(seconds)
+        # Wait for the time limit, or for the feed to end on its own (auth failure,
+        # open circuit), so a dead feed is not left running silently.
+        await asyncio.wait({runner}, timeout=seconds)
+        if runner.done():
+            log.error("feed ended before the time limit: state=%s", adapter.state)
     except asyncio.CancelledError:
         pass
     finally:
         adapter.stop()
-        await asyncio.wait_for(runner, 10)
+        await _settle(runner, "feed")
         stop.set()
-        written = await asyncio.wait_for(writer, 10)
-        await asyncio.wait_for(health, 10)
+        written = await _settle(writer, "writer") or 0
+        await _settle(health, "health")
         log.info("recorded %d rows; total stored for %d: %d", written, EUR_USD.active_id,
                  repo.count(EUR_USD.active_id))
         conn.close()

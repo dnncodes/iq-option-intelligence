@@ -16,7 +16,7 @@ import sqlite3
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from app.evaluation.replay import Params, Report, run
+from app.evaluation.replay import Params, Report, prepare, run_prepared
 from app.evaluation.stats import Summary
 
 GRID_FAST = (1, 2, 3)
@@ -59,10 +59,11 @@ class OptimisationResult:
 
 def optimise(conn: sqlite3.Connection, active_id: int) -> OptimisationResult:
     cands = candidates()
+    prepared = prepare(conn, active_id)  # one load, shared by every candidate
     train_scores: dict[Params, Summary] = {}
     reports: dict[Params, Report] = {}
     for p in cands:
-        report = run(conn, active_id, params=p)
+        report = run_prepared(prepared, params=p)
         reports[p] = report
         train_scores[p] = report.train[SCORE_EXPIRY]
     chosen = select(train_scores)
