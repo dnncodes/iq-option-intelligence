@@ -11,6 +11,7 @@ The API reads the database read-only. The recorder process is the only writer of
 from __future__ import annotations
 
 import sqlite3
+import threading
 from collections import Counter
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -19,6 +20,7 @@ from typing import Any
 from app.config import sqlite_path
 from app.contracts.models import TIMEFRAME_SECONDS, Candle, Direction
 from app.evaluation.replay import history_summary
+from app.evaluation.stats import Summary
 from app.market.candles import SecondBar, SecondBarStore, aggregate
 from app.strategies.strategy_1 import Strategy1Template
 
@@ -68,6 +70,27 @@ def _bars_since(conn: sqlite3.Connection, active_id: int, start: int) -> list[Se
     ).fetchall()
     return [SecondBar(active_id=r[0], second=r[1], open=r[2], high=r[3], low=r[4],
                       close=r[5], volume=r[6], phase=r[7]) for r in rows]
+
+
+# Replaying the full history is the costly step; it is recomputed only when new bars arrive.
+# Key: (database file, asset, expiry seconds). Value: (last stored second, summary).
+_HISTORY_LOCK = threading.Lock()
+_history_cache: dict[tuple[str, int, int], tuple[int | None, Summary]] = {}
+
+
+def cached_history_summary(conn: sqlite3.Connection, active_id: int,
+                           expiry_seconds: int) -> Summary:
+    last = _last_second(conn, active_id)
+    db_file = str(conn.execute("PRAGMA database_list").fetchone()[2])
+    key = (db_file, active_id, expiry_seconds)
+    with _HISTORY_LOCK:
+        hit = _history_cache.get(key)
+    if hit is not None and hit[0] == last:
+        return hit[1]
+    summary = history_summary(conn, active_id, expiry_seconds)
+    with _HISTORY_LOCK:
+        _history_cache[key] = (last, summary)
+    return summary
 
 
 def _last_second(conn: sqlite3.Connection, active_id: int) -> int | None:
@@ -142,7 +165,7 @@ def probability_block(conn: sqlite3.Connection | None, active_id: int,
     if conn is None:
         decided = 0
     else:
-        summary = history_summary(conn, active_id, expiration_seconds(expiration))
+        summary = cached_history_summary(conn, active_id, expiration_seconds(expiration))
         decided = summary.decided
     if decided < MIN_DECIDED_FOR_PROBABILITY:
         reason = (f"not validated: {decided} decided Strategy 1 trades at {expiration}, "
@@ -150,7 +173,10 @@ def probability_block(conn: sqlite3.Connection | None, active_id: int,
     else:
         reason = ("not validated: no history exists yet for combined (consensus) signals; "
                   "Strategy 1 history alone does not describe the final signal")
-    return {"value": None, "reason": reason, "strategy_1_decided": decided}
+    # "statistic" names what a future non-null value would mean, so a point estimate can never
+    # be displayed as a probability. Only a lower confidence bound may be reported.
+    return {"value": None, "statistic": "lower_95_bound", "reason": reason,
+            "strategy_1_decided": decided}
 
 
 def catalogue_block(conn: sqlite3.Connection | None, active_id: int) -> dict[str, Any]:

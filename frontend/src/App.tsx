@@ -35,10 +35,15 @@ export default function App() {
       const c = new AbortController()
       fetchDashboard(sel, c.signal)
         .then((d) => { if (!cancelled) { setDash(d); setError(null) } })
-        .catch((e: unknown) => { if (!cancelled && !c.signal.aborted) setError(String(e)) })
+        .catch((e: unknown) => {
+          if (cancelled || c.signal.aborted) return
+          // A failed poll must not leave the previous numbers on screen under an error.
+          setDash(null)
+          setError(String(e))
+        })
       fetchPerformance({ asset: sel.asset, expiration: sel.expiration }, c.signal)
         .then((p) => { if (!cancelled) setPerf(p) })
-        .catch(() => { if (!cancelled) setPerf(null) })
+        .catch(() => { if (!cancelled && !c.signal.aborted) setPerf(null) })
       return c
     }
     let active = load()

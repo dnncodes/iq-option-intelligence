@@ -43,7 +43,12 @@ export interface Dashboard {
   final_signal: {
     direction: 'BUY' | 'SELL' | null
     state: 'CONSENSUS' | 'NO_CONSENSUS' | 'FEED_NOT_LIVE'
-    probability: { value: number | null; reason: string; strategy_1_decided: number }
+    probability: {
+      value: number | null
+      statistic: 'lower_95_bound' | null
+      reason: string
+      strategy_1_decided: number
+    }
   }
   top_opportunities: { items: unknown[]; reason: string }
 }
@@ -86,7 +91,8 @@ function isDashboard(v: unknown): v is Dashboard {
     Array.isArray(strategies) && strategies.length === 7 && strategies.every(isStrategy) &&
     isObj(consensus) && isNum(consensus.available) && isNum(consensus.threshold) &&
     isObj(fs) && isObj(fs.probability) &&
-    isNumOrNull(fs.probability.value) && typeof fs.probability.reason === 'string' &&
+    isNumOrNull(fs.probability.value) && isStrOrNull(fs.probability.statistic) &&
+    typeof fs.probability.reason === 'string' &&
     isObj(top) && Array.isArray(top.items) && typeof top.reason === 'string'
 }
 

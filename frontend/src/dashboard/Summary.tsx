@@ -32,8 +32,11 @@ export function FinalSignalCard({ data }: { data: Dashboard }) {
         {data.asset.canonical_symbol ?? `active ${data.asset.active_id}`} · expiration{' '}
         {data.expiration} · timeframe {data.timeframe}
       </p>
+      {/* Only a lower 95% confidence bound may be shown; any other value is withheld. */}
       <p data-testid="probability">
-        {p.value === null ? 'Probability: not validated' : `Probability: ${(p.value * 100).toFixed(1)}%`}
+        {p.value !== null && p.statistic === 'lower_95_bound'
+          ? `Lower 95% bound: ${(p.value * 100).toFixed(1)}%`
+          : 'Probability: not validated'}
       </p>
       <p className="reason">{p.reason}</p>
     </div>

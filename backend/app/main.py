@@ -18,10 +18,10 @@ from app.config import get_settings
 from app.dashboard import (
     DatabaseMissingError,
     build_dashboard,
+    cached_history_summary,
     expiration_seconds,
     open_readonly,
 )
-from app.evaluation.replay import history_summary
 from app.logging_setup import configure_logging, register_secret
 from app.market.catalogue_sync import read_instruments
 
@@ -103,7 +103,7 @@ def create_app() -> FastAPI:
     ) -> dict:
         conn = _open_or_503(settings.database_url)
         try:
-            s = history_summary(conn, asset, expiration_seconds(expiration))
+            s = cached_history_summary(conn, asset, expiration_seconds(expiration))
         finally:
             conn.close()
         interval = s.interval()

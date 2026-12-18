@@ -183,3 +183,58 @@ def test_final_signal_is_withheld_when_the_feed_is_stale(tmp_path, monkeypatch):
     assert live["final_signal"]["direction"] == "BUY"
     assert live["final_signal"]["state"] == "CONSENSUS"
     conn.close()
+
+
+# --- regression tests for the nit findings -------------------------------------
+
+def test_history_cache_recomputes_only_when_new_bars_arrive(tmp_path, monkeypatch):
+    conn = seeded_db(tmp_path / "cache.db", minutes=60)
+    calls = []
+    real = dash_module.history_summary
+
+    def counting(*args, **kwargs):
+        calls.append(1)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(dash_module, "history_summary", counting)
+    first = dash_module.cached_history_summary(conn, ASSET, 180)
+    second = dash_module.cached_history_summary(conn, ASSET, 180)
+    assert len(calls) == 1, "unchanged database must reuse the cached summary"
+    assert first == second
+    last = T0 + 60 * 60 - 1
+    SecondBarRepository(conn).upsert_many([SecondBar(
+        active_id=ASSET, second=last + 1, open=1.0, high=1.0, low=1.0, close=1.0,
+        volume=None, phase="closed")])
+    dash_module.cached_history_summary(conn, ASSET, 180)
+    assert len(calls) == 2, "a new stored bar must invalidate the cache"
+    conn.close()
+
+
+def test_probability_is_withheld_even_with_200_decided_trades(tmp_path, monkeypatch):
+    from app.evaluation.stats import Summary
+    monkeypatch.setattr(dash_module, "history_summary",
+                        lambda *a, **k: Summary(180, wins=150, losses=60))
+    conn = seeded_db(tmp_path / "prob.db", minutes=60)
+    d = build_dashboard(conn, ASSET, "M1", "3m", T0 + 60 * 60 + 5, 5)
+    p = d["final_signal"]["probability"]
+    assert p["strategy_1_decided"] == 210
+    assert p["value"] is None, "combined signals have no validated history"
+    assert p["statistic"] == "lower_95_bound"
+    assert "combined" in p["reason"]
+    conn.close()
+
+
+def test_performance_endpoint_matches_direct_history_summary(tmp_path, monkeypatch):
+    db = tmp_path / "perf.db"
+    seeded_db(db, minutes=60).close()
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{db.as_posix()}")
+    get_settings.cache_clear()
+    from app.main import create_app
+    body = TestClient(create_app()).get("/api/performance?asset=1861&expiration=3m").json()
+    conn = sqlite3.connect(str(db))
+    expected = dash_module.history_summary(conn, ASSET, 180)
+    conn.close()
+    s = body["summary"]
+    assert (s["decided"], s["wins"], s["losses"], s["ties"], s["unresolved"]) == (
+        expected.decided, expected.wins, expected.losses, expected.ties, expected.unresolved)
+    get_settings.cache_clear()

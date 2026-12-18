@@ -177,10 +177,6 @@ def main() -> None:
         print(_line(report.train[e]))
 
 
-if __name__ == "__main__":
-    main()
-
-
 def history_summary(conn: sqlite3.Connection, active_id: int, expiry_seconds: int,
                     params: Params = SOURCE_PARAMS) -> Summary:
     """Summary of every Strategy 1 signal on stored history at one expiry. No split."""
@@ -190,3 +186,7 @@ def history_summary(conn: sqlite3.Connection, active_id: int, expiry_seconds: in
     signals = strategy_1_signals(prepared.candles, params)
     results = [label(s, prepared.by_second, expiry_seconds) for s in signals]
     return summarise(results, expiry_seconds)
+
+
+if __name__ == "__main__":
+    main()

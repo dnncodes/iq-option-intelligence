@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import App from './App'
 import { fetchDashboard, fetchPerformance, type Dashboard } from './api/dashboard'
 import { Header } from './dashboard/Header'
@@ -29,7 +29,7 @@ function sample(over: Partial<Dashboard> = {}): Dashboard {
     consensus: { state: 'NO_CONSENSUS', direction: null, buy: 1, sell: 0, neutral: 0,
       available: 1, total: 7, threshold: 5 },
     final_signal: { direction: null, state: 'NO_CONSENSUS',
-      probability: { value: null, reason: 'not validated: 0 decided', strategy_1_decided: 0 } },
+      probability: { value: null, statistic: null, reason: 'not validated: 0 decided', strategy_1_decided: 0 } },
     top_opportunities: { items: [], reason: '1 of 5 assets have a strategy result' },
     ...over,
   }
@@ -78,10 +78,17 @@ describe('honest states', () => {
     expect(screen.queryByText(/%/)).toBeNull()
   })
 
-  it('shows a real probability only when the API supplies one', () => {
+  it('labels a value as a lower 95% bound only when the API names that statistic', () => {
     render(<FinalSignalCard data={sample({ final_signal: { direction: 'BUY', state: 'CONSENSUS',
-      probability: { value: 0.62, reason: 'lower bound', strategy_1_decided: 900 } } })} />)
-    expect(screen.getByTestId('probability').textContent).toBe('Probability: 62.0%')
+      probability: { value: 0.62, statistic: 'lower_95_bound', reason: 'lower bound', strategy_1_decided: 900 } } })} />)
+    expect(screen.getByTestId('probability').textContent).toBe('Lower 95% bound: 62.0%')
+  })
+
+  it('withholds a value that does not declare its statistic', () => {
+    render(<FinalSignalCard data={sample({ final_signal: { direction: 'BUY', state: 'CONSENSUS',
+      probability: { value: 0.62, statistic: null, reason: 'unlabelled', strategy_1_decided: 900 } } })} />)
+    expect(screen.getByTestId('probability').textContent).toBe('Probability: not validated')
+    expect(screen.queryByText(/62/)).toBeNull()
   })
 })
 
@@ -110,5 +117,30 @@ describe('App', () => {
     render(<App />)
     await waitFor(() => expect(screen.getByTestId('app-error').textContent).toContain('HTTP 500'))
     expect(screen.queryByTestId('card-strategy_1')).toBeNull()
+  })
+})
+
+describe('polling failures', () => {
+  it('clears the previous numbers when a later poll fails', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      let dashboardCalls = 0
+      const empty = { asset: 1861, expiration: '3m', strategy: 'strategy_1',
+        summary: { decided: 0, wins: 0, losses: 0, ties: 0, unresolved: 0, win_rate: null, interval: null } }
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+        if (url.startsWith('/api/instruments')) return json([])
+        if (url.startsWith('/api/performance')) return json(empty)
+        dashboardCalls += 1
+        return dashboardCalls === 1 ? json(sample()) : new Response('x', { status: 500 })
+      }))
+      render(<App />)
+      await waitFor(() => expect(screen.getByTestId('card-strategy_1')).toBeTruthy())
+      await act(async () => { vi.advanceTimersByTime(5000) })
+      await waitFor(() => expect(screen.getByTestId('app-error')).toBeTruthy())
+      expect(screen.queryByTestId('card-strategy_1')).toBeNull()
+      expect(screen.queryByText('BUY')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
