@@ -22,9 +22,10 @@ template's list of source titles was not supplied, so no default is claimed.
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from app.contracts.models import (
+    TIMEFRAME_SECONDS,
     Candle,
     DataQuality,
     Direction,
@@ -69,6 +70,24 @@ def wma(values: Sequence[float | None], period: int) -> list[float | None]:
         else:
             out.append(sum(w * v for w, v in zip(weights, window, strict=True)) / denom)  # type: ignore[operator]
     return out
+
+
+def contiguous_tail(candles: Sequence[Candle], span_seconds: int) -> list[Candle]:
+    """Longest run of candles ending at the last one, with no missing period between them.
+
+    Candles must be sorted by open_time. A missing minute (no bars at all) makes the
+    next candle non-adjacent, so the averages never span a hole.
+    """
+    if not candles:
+        return []
+    step = timedelta(seconds=span_seconds)
+    tail = [candles[-1]]
+    for earlier, later in zip(reversed(candles[:-1]), reversed(candles[1:]), strict=True):
+        if later.open_time - earlier.open_time != step:
+            break
+        tail.append(earlier)
+    tail.reverse()
+    return tail
 
 
 def crossover_direction(
@@ -127,8 +146,9 @@ class Strategy1Template:
         self._category = category
 
     def evaluate(self, instrument_id: int, timeframe: Timeframe, now: datetime) -> StrategyResult:
-        candles = [c for c in self._provider(instrument_id, timeframe) if c.is_complete]
-        candles.sort(key=lambda c: c.open_time)
+        complete = [c for c in self._provider(instrument_id, timeframe) if c.is_complete]
+        complete.sort(key=lambda c: c.open_time)
+        candles = contiguous_tail(complete, TIMEFRAME_SECONDS[timeframe])
         closes = [c.close for c in candles]
         direction = crossover_direction(closes)
         if candles:
@@ -151,7 +171,10 @@ class Strategy1Template:
                 direction=Direction.UNAVAILABLE,
                 signal_state="INACTIVE",
                 confirmation_status="NOT_APPLICABLE",
-                rejection_reasons=(f"needs {MIN_CANDLES} completed candles, have {len(closes)}",),
+                rejection_reasons=(
+                    f"needs {MIN_CANDLES} contiguous completed candles, "
+                    f"have {len(closes)} with no gap",
+                ),
                 validity=False,
                 data_quality=DataQuality.INCOMPLETE,
                 strategy_score=None,
