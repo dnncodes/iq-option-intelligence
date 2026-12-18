@@ -67,6 +67,15 @@ server requires a reply to `timeSync`. Those need further probes before the adap
 - Adding browser-style `Origin` and `User-Agent` headers did not change the reply to `get-instruments`.
 - Pasted frames are text summaries, not raw captures. Only frames copied from DevTools' WS Messages tab are reliable evidence.
 
+### Authentication (verified from DevTools screenshots, then tested, 2026-12-18)
+
+- The browser logs in with `{"name":"authenticate","request_id":...,"local_time":...,"msg":{"ssid":...,"protocol":3,...}}`. The `protocol` value is read from the screenshot and the rest of the message is cut off, so other fields are unknown.
+- The server replies `{"name":"authenticated","msg":true,"client_session_id":...}`.
+- Our earlier `ssid` frame never produced `authenticated`, so earlier probes ran unauthenticated.
+- The `front` message carries a host name (for example `ws06...`), not the session ID.
+- With the `authenticate` frame, `initialization-data` and `resources.get-resources` reply. `get-instruments` still gets no reply, for versions 1.0, 2.0, 4.0 and with the browser's envelope (`local_time` included).
+- Candle subscription still works. It did not require authentication.
+
 ### Mismatches with the pasted capture
 
 - The pasted note said the session `id` equals the SSID. The live `front` message is a 36-character string that does **not** equal the SSID.
