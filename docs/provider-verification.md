@@ -36,6 +36,21 @@ only by this probe.
 Not yet observed: instrument list, candles, tick subscription, heartbeat format, and whether the
 server requires a reply to `timeSync`. Those need further probes before the adapter can be built.
 
+### Instrument-list probes (failed so far)
+
+- Community library source (`iqoptionapi/iqoptionapi`, `ws/chanels/instruments.py`) uses
+  `{"name":"sendMessage","request_id":...,"msg":{"name":"get-instruments","version":"4.0","body":{"type":...}}}`,
+  with types `forex`, `crypto`, `cfd`, `digital-option`, `turbo-option`, `binary-option`.
+- Sent with the owner's session after `ssid`: no reply. Only `profile`, `front` and `timeSync` came back.
+- The earlier guess (version 1.0, no `body`) also got no reply.
+- Possible causes: the library is out of date for the current server; a handshake step is missing;
+  or the reply uses a name we did not capture. These are not yet distinguished.
+
+### Browser network notes (pasted by owner)
+
+The notes describe analytics endpoints (`event.iqoption.com`, telemetry, version check) and say
+trading data is on a WebSocket, without showing any frames. They cannot supply the request format.
+
 ## Decision
 
 No connection is made to IQ Option until the owner confirms in writing that automated access is
