@@ -6,10 +6,12 @@ serialised responses. Only the backend reads these values.
 
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -31,6 +33,13 @@ class Settings(BaseSettings):
     # Live market data stays disabled until a provider adapter is verified and enabled.
     market_data_enabled: bool = False
 
+    # Telegram delivery of validated signals. Off by default: nothing is posted unless
+    # TELEGRAM_ENABLED=true. The token and chat id are never logged.
+    telegram_enabled: bool = False
+    telegram_bot_token: SecretStr | None = None
+    telegram_chat_id: str | None = None
+    telegram_expiration: Literal["1m", "2m", "3m", "5m", "10m", "15m"] = "3m"
+
     # Strategy engine thresholds.
     min_strategy_convergence: int = Field(default=5, ge=1, le=7)
     data_buffer_size: int = Field(default=100, ge=10, le=10_000)
@@ -41,6 +50,20 @@ class Settings(BaseSettings):
     app_secret_key: SecretStr | None = None
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
     log_level: str = "INFO"
+
+    @field_validator("telegram_chat_id")
+    @classmethod
+    def _chat_id_format(cls, value: str | None) -> str | None:
+        if value is not None and not re.fullmatch(r"-?[0-9]{1,20}", value.strip()):
+            raise ValueError("TELEGRAM_CHAT_ID must be a numeric chat id, e.g. -1001234567890")
+        return None if value is None else value.strip()
+
+    @model_validator(mode="after")
+    def _telegram_needs_credentials(self) -> Settings:
+        missing = self.telegram_bot_token is None or self.telegram_chat_id is None
+        if self.telegram_enabled and missing:
+            raise ValueError("TELEGRAM_ENABLED=true needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID")
+        return self
 
     @field_validator("iq_ws_endpoint")
     @classmethod

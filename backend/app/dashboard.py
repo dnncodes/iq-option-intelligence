@@ -18,7 +18,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from app.config import sqlite_path
-from app.contracts.models import TIMEFRAME_SECONDS, Candle, Direction
+from app.contracts.models import TIMEFRAME_SECONDS, Candle, Direction, StrategyResult
 from app.evaluation.replay import history_summary
 from app.evaluation.stats import Summary
 from app.market.candles import SecondBar, SecondBarStore, aggregate
@@ -115,12 +115,15 @@ def _iso(epoch: int) -> str:
     return datetime.fromtimestamp(epoch, tz=UTC).isoformat()
 
 
-def strategy_1_status(conn: sqlite3.Connection | None, active_id: int,
-                      timeframe: str, last: int | None) -> dict[str, Any]:
-    base = {"strategy_id": "strategy_1", "name": STRATEGY_NAMES["strategy_1"],
-            "direction": None, "reason": None}
-    if conn is None or last is None:
-        return {**base, "status": STATUS_INSUFFICIENT, "reason": "no stored bars yet"}
+def evaluate_strategy_1(conn: sqlite3.Connection, active_id: int,
+                        timeframe: str) -> StrategyResult | None:
+    """Strategy 1 on the latest closed candle of stored bars. None when nothing is stored.
+
+    Shared by the dashboard and the Telegram notifier, so both always agree.
+    """
+    last = _last_second(conn, active_id)
+    if last is None:
+        return None
     span = TIMEFRAME_SECONDS[timeframe]
     bars = _bars_since(conn, active_id, last - STRATEGY_1_WINDOW * span - span)
     store = SecondBarStore(max_seconds=len(bars) + 10)
@@ -128,8 +131,16 @@ def strategy_1_status(conn: sqlite3.Connection | None, active_id: int,
         store.add(b)
     candles: list[Candle] = aggregate(store, active_id, timeframe, last + 1)
     template = Strategy1Template(lambda _i, _tf: candles)
-    result = template.evaluate(active_id, timeframe,
-                               datetime.fromtimestamp(last, tz=UTC))
+    return template.evaluate(active_id, timeframe, datetime.fromtimestamp(last, tz=UTC))
+
+
+def strategy_1_status(conn: sqlite3.Connection | None, active_id: int,
+                      timeframe: str) -> dict[str, Any]:
+    base = {"strategy_id": "strategy_1", "name": STRATEGY_NAMES["strategy_1"],
+            "direction": None, "reason": None}
+    result = None if conn is None else evaluate_strategy_1(conn, active_id, timeframe)
+    if result is None:
+        return {**base, "status": STATUS_INSUFFICIENT, "reason": "no stored bars yet"}
     if result.validity and result.direction in (Direction.BUY, Direction.SELL, Direction.NEUTRAL):
         return {**base, "status": STATUS_AVAILABLE, "direction": result.direction.value,
                 "reason": None}
@@ -207,8 +218,7 @@ def build_dashboard(conn: sqlite3.Connection | None, active_id: int, timeframe: 
     if timeframe not in TIMEFRAME_SECONDS:
         raise ValueError(f"unsupported timeframe {timeframe!r}")
     feed = feed_status(conn, active_id, now_epoch)
-    last = _last_second(conn, active_id) if conn is not None else None
-    s1 = strategy_1_status(conn, active_id, timeframe, last)
+    s1 = strategy_1_status(conn, active_id, timeframe)
     strategies = [s1] + [_not_implemented(sid) for sid in STRATEGY_IDS[1:]]
     agreement = consensus(strategies, threshold)
     # A consensus built on bars that stopped arriving is not a current signal.

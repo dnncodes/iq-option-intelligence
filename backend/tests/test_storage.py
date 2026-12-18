@@ -19,7 +19,8 @@ def _tables(connection: sqlite3.Connection) -> set[str]:
 
 def test_migrations_create_all_tables(conn):
     applied = apply_migrations(conn)
-    assert set(applied) == {"schema.sql", "0002_second_bars.sql", "0003_catalogue.sql", "0004_scan_quality.sql"}
+    assert set(applied) == {"schema.sql", "0002_second_bars.sql", "0003_catalogue.sql",
+                            "0004_scan_quality.sql", "0005_telegram_deliveries.sql"}
     assert {"instruments", "candles", "strategy_results", "signals", "audit_log"} <= _tables(conn)
 
 

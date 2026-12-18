@@ -31,3 +31,6 @@ logs/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local run state written by scripts/dev.ps1
+.run/
