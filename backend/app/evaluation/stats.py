@@ -14,7 +14,7 @@ T = TypeVar("T")
 
 
 def wilson_interval(wins: int, n: int, z: float = Z_95) -> tuple[float, float]:
-    """95% Wilson score interval for a proportion (better than the normal approximation at small n)."""
+    """95% Wilson score interval for a proportion (reliable at small n)."""
     if n <= 0:
         raise ValueError("n must be positive")
     if not 0 <= wins <= n:
