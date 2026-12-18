@@ -34,7 +34,22 @@ def _db_path(database_url: str) -> Path:
     return path
 
 
-async def record(seconds: float | None) -> int:
+async def _health_log(adapter: IQLiveAdapter, repo: SecondBarRepository,
+                      stop: asyncio.Event, interval: float) -> None:
+    """Log one status line per interval so an unattended run can be audited."""
+    while not stop.is_set():
+        try:
+            await asyncio.wait_for(stop.wait(), interval)
+        except TimeoutError:
+            log.info(
+                "health state=%s bars=%d rejected=%d dropped=%d reconnects=%d stored=%d stale=%s",
+                adapter.state, adapter.bars_received, adapter.frames_rejected,
+                adapter.bars_dropped, adapter.reconnects,
+                repo.count(EUR_USD.active_id), adapter.is_stale(60.0),
+            )
+
+
+async def record(seconds: float | None, health_interval: float = 300.0) -> int:
     settings = get_settings()
     configure_logging(settings.log_level)
     if settings.iq_ssid is None:
@@ -50,6 +65,7 @@ async def record(seconds: float | None) -> int:
     stop = asyncio.Event()
     runner = asyncio.create_task(adapter.run())
     writer = asyncio.create_task(persist_bars(adapter, repo, stop))
+    health = asyncio.create_task(_health_log(adapter, repo, stop, health_interval))
     try:
         if seconds is None:
             await asyncio.Event().wait()
@@ -62,6 +78,7 @@ async def record(seconds: float | None) -> int:
         await asyncio.wait_for(runner, 10)
         stop.set()
         written = await asyncio.wait_for(writer, 10)
+        await asyncio.wait_for(health, 10)
         log.info("recorded %d rows; total stored for %d: %d", written, EUR_USD.active_id,
                  repo.count(EUR_USD.active_id))
         conn.close()
@@ -71,9 +88,11 @@ async def record(seconds: float | None) -> int:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Record live one-second bars.")
     parser.add_argument("--seconds", type=float, default=None, help="stop after N seconds")
+    parser.add_argument("--health-interval", type=float, default=300.0,
+                        help="seconds between health log lines")
     args = parser.parse_args()
     with contextlib.suppress(KeyboardInterrupt):
-        asyncio.run(record(args.seconds))
+        asyncio.run(record(args.seconds, args.health_interval))
 
 
 if __name__ == "__main__":
