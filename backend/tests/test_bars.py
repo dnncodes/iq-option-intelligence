@@ -56,7 +56,7 @@ def test_migrations_are_applied_once(tmp_path):
     SecondBarRepository(conn)
     SecondBarRepository(conn)  # second open must not fail or re-apply
     names = [r[0] for r in conn.execute("SELECT name FROM schema_migrations ORDER BY name")]
-    assert names == ["0002_second_bars.sql", "schema.sql"]
+    assert names == ["0002_second_bars.sql", "0003_catalogue.sql", "0004_scan_quality.sql", "schema.sql"]
     conn.close()
 
 

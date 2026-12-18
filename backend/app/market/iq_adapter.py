@@ -57,7 +57,7 @@ class CatalogueEntry:
     is_suspended: bool
 
 
-async def _open_authenticated(endpoint: str, ssid: str, timeout: float = 10.0):
+async def open_authenticated(endpoint: str, ssid: str, timeout: float = 10.0):
     """Open the socket and wait for the server to confirm the session."""
     ws = await websockets.connect(
         endpoint,
@@ -115,7 +115,7 @@ def parse_catalogue(msg: dict) -> list[CatalogueEntry]:
 
 async def fetch_catalogue(endpoint: str, ssid: str) -> list[CatalogueEntry]:
     """One-off request for the instrument catalogue."""
-    ws = await _open_authenticated(endpoint, ssid)
+    ws = await open_authenticated(endpoint, ssid)
     try:
         await ws.send(
             json.dumps(
@@ -218,7 +218,7 @@ class IQLiveAdapter:
     async def _session(self) -> None:
         self._reached_live = False
         self.state = AdapterState.CONNECTING
-        ws = await _open_authenticated(self._endpoint, self._ssid)
+        ws = await open_authenticated(self._endpoint, self._ssid)
         try:
             for active_id in self._active_ids:
                 await ws.send(

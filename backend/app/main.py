@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app import __version__
 from app.config import get_settings
 from app.logging_setup import configure_logging, register_secret
+from app.market.catalogue_sync import read_instruments
 
 
 def create_app() -> FastAPI:
@@ -54,6 +55,11 @@ def create_app() -> FastAPI:
             "min_strategy_convergence": settings.min_strategy_convergence,
             "data_buffer_size": settings.data_buffer_size,
         }
+
+    @app.get("/api/instruments", tags=["market"])
+    async def instruments() -> list[dict]:
+        # Read-only catalogue with each symbol's latest scan. Never hits the provider.
+        return read_instruments(settings.database_url)
 
     return app
 
