@@ -67,6 +67,14 @@ server requires a reply to `timeSync`. Those need further probes before the adap
 - Adding browser-style `Origin` and `User-Agent` headers did not change the reply to `get-instruments`.
 - Pasted frames are text summaries, not raw captures. Only frames copied from DevTools' WS Messages tab are reliable evidence.
 
+### EUR/USD mapping (verified 2026-12-18)
+
+- The instrument catalogue is inside `initialization-data` (request `get-initialization-data`, version 3.0), under `actives`, keyed by numeric ID. Each entry has `id`, `name` and `enabled` / `is_suspended`.
+- EUR/USD entries: **1861** = `front.EURUSD-op` (enabled, not suspended); **76** = `front.EURUSD-OTC` (enabled, suspended).
+- Active ID 1 does not exist in the catalogue. The earlier claim that it is EUR/USD was wrong.
+- The `candle-generated` stream for ID 1861 returns 1-second candles at about 1.0674, matching the EUR/USD chart in the owner's screenshot.
+- Caveat: `EURUSD-op` is inferred from the catalogue name and the price match. The catalogue does not state the instrument type, so confirm before relying on it.
+
 ### Authentication (verified from DevTools screenshots, then tested, 2026-12-18)
 
 - The browser logs in with `{"name":"authenticate","request_id":...,"local_time":...,"msg":{"ssid":...,"protocol":3,...}}`. The `protocol` value is read from the screenshot and the rest of the message is cut off, so other fields are unknown.
