@@ -1,0 +1,118 @@
+import random
+import sqlite3
+
+from fastapi.testclient import TestClient
+
+from app.config import get_settings
+from app.dashboard import build_dashboard, consensus, expiration_seconds
+from app.market.candles import SecondBar
+from app.storage.bars import SecondBarRepository
+
+T0 = 1797609000
+ASSET = 1861
+
+
+def seeded_db(path, minutes, skip_minutes=()):
+    conn = sqlite3.connect(str(path), isolation_level=None)
+    repo = SecondBarRepository(conn)
+    rng = random.Random(3)  # noqa: S311 - synthetic test data, not security
+    price, bars = 1.0, []
+    for m in range(minutes):
+        if m in skip_minutes:
+            continue
+        for s in range(60):
+            t = T0 + m * 60 + s
+            new = price + rng.uniform(-0.0004, 0.0004)
+            bars.append(SecondBar(active_id=ASSET, second=t, open=round(price, 6),
+                                  high=round(max(price, new) + 1e-5, 6),
+                                  low=round(min(price, new) - 1e-5, 6), close=round(new, 6),
+                                  volume=None, phase="closed"))
+            price = new
+    repo.upsert_many(bars)
+    return conn
+
+
+def status_of(d, sid):
+    return next(s for s in d["strategies"] if s["strategy_id"] == sid)
+
+
+def test_empty_database_states_every_gap_honestly():
+    d = build_dashboard(None, ASSET, "M1", "3m", T0, 5)
+    assert d["feed"]["state"] == "NO_DATA"
+    assert status_of(d, "strategy_1")["status"] == "INSUFFICIENT_DATA"
+    for sid in (f"strategy_{i}" for i in range(2, 8)):
+        assert status_of(d, sid)["status"] == "NOT_IMPLEMENTED"
+    assert d["consensus"]["state"] == "NO_CONSENSUS"
+    assert d["final_signal"]["probability"]["value"] is None
+    assert d["top_opportunities"]["items"] == []
+
+
+def test_contiguous_history_makes_strategy_1_available_but_no_consensus(tmp_path):
+    conn = seeded_db(tmp_path / "a.db", minutes=60)
+    last = T0 + 60 * 60 - 1
+    d = build_dashboard(conn, ASSET, "M1", "3m", last + 5, 5)
+    s1 = status_of(d, "strategy_1")
+    assert s1["status"] == "AVAILABLE"
+    assert s1["direction"] in ("BUY", "SELL", "NEUTRAL")
+    assert d["feed"]["state"] == "LIVE"
+    assert d["consensus"]["available"] == 1
+    assert d["consensus"]["state"] == "NO_CONSENSUS"  # one strategy can never reach a threshold of 5
+    assert d["final_signal"]["probability"]["value"] is None
+    conn.close()
+
+
+def test_a_gap_inside_the_window_blocks_strategy_1(tmp_path):
+    conn = seeded_db(tmp_path / "gap.db", minutes=60, skip_minutes={55})
+    last = T0 + 60 * 60 - 1
+    d = build_dashboard(conn, ASSET, "M1", "3m", last + 5, 5)
+    s1 = status_of(d, "strategy_1")
+    assert s1["status"] == "INSUFFICIENT_DATA"
+    assert "no gap" in s1["reason"]
+    conn.close()
+
+
+def test_a_silent_feed_is_marked_stale(tmp_path):
+    conn = seeded_db(tmp_path / "stale.db", minutes=60)
+    last = T0 + 60 * 60 - 1
+    d = build_dashboard(conn, ASSET, "M1", "3m", last + 600, 5)
+    assert d["feed"]["state"] == "STALE"
+    assert d["feed"]["age_seconds"] == 600
+    conn.close()
+
+
+def test_consensus_needs_threshold_and_a_clear_winner():
+    def s(direction):
+        return {"status": "AVAILABLE", "direction": direction}
+    five_buy = [s("BUY")] * 5 + [s("SELL")] * 2
+    assert consensus(five_buy, 5)["direction"] == "BUY"
+    assert consensus([s("BUY")] * 3 + [s("SELL")] * 2, 5)["state"] == "NO_CONSENSUS"
+    assert consensus([s("BUY")] * 5 + [s("SELL")] * 5, 5)["state"] == "NO_CONSENSUS"
+    assert consensus([], 5)["state"] == "NO_CONSENSUS"
+
+
+def test_expiration_parsing_and_rejection():
+    assert expiration_seconds("3m") == 180
+    assert expiration_seconds("10m") == 600
+    for bad in ("3", "3h", "m", "x1m"):
+        try:
+            expiration_seconds(bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"{bad} should be rejected")
+
+
+def test_api_validates_parameters_and_reads_the_database(tmp_path, monkeypatch):
+    db = tmp_path / "api.db"
+    seeded_db(db, minutes=60).close()
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{db.as_posix()}")
+    get_settings.cache_clear()
+    from app.main import create_app
+    client = TestClient(create_app())
+    assert client.get("/api/dashboard?timeframe=M3").status_code == 422
+    assert client.get("/api/dashboard?expiration=4m").status_code == 422
+    assert client.get("/api/dashboard?asset=0").status_code == 422
+    body = client.get("/api/dashboard?asset=1861&timeframe=M1&expiration=3m").json()
+    assert status_of(body, "strategy_1")["status"] in ("AVAILABLE", "INSUFFICIENT_DATA")
+    perf = client.get("/api/performance?expiration=3m").json()
+    assert perf["summary"]["decided"] >= 0
+    get_settings.cache_clear()

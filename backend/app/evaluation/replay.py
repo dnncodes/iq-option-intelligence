@@ -179,3 +179,14 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+def history_summary(conn: sqlite3.Connection, active_id: int, expiry_seconds: int,
+                    params: Params = SOURCE_PARAMS) -> Summary:
+    """Summary of every Strategy 1 signal on stored history at one expiry. No split."""
+    prepared = prepare(conn, active_id)
+    if prepared is None:
+        return Summary(expiry_seconds)
+    signals = strategy_1_signals(prepared.candles, params)
+    results = [label(s, prepared.by_second, expiry_seconds) for s in signals]
+    return summarise(results, expiry_seconds)

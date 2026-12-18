@@ -13,17 +13,6 @@ export interface Instrument {
   last_distinct_closes: number | null
 }
 
-export interface FeedSummary {
-  total: number
-  available: number
-  scanned: number
-  live: number
-  moving: number
-  flat: number
-  silent: number
-  error: number
-}
-
 const isNumOrNull = (v: unknown) => v === null || typeof v === 'number'
 const isStrOrNull = (v: unknown) => v === null || typeof v === 'string'
 
@@ -55,22 +44,4 @@ export async function fetchInstruments(signal?: AbortSignal): Promise<Instrument
     throw new Error('Unexpected instruments response shape')
   }
   return body
-}
-
-// Counts are derived from scan evidence only. "Available" follows the platform rule:
-// enabled and not suspended. "Moving" means at least two distinct closing prices.
-export function summarise(items: readonly Instrument[]): FeedSummary {
-  const s: FeedSummary = { total: items.length, available: 0, scanned: 0, live: 0,
-    moving: 0, flat: 0, silent: 0, error: 0 }
-  for (const i of items) {
-    if (i.enabled === 1 && i.is_suspended === 0) s.available += 1
-    if (i.last_status === null) continue
-    s.scanned += 1
-    if (i.last_status === 'LIVE') s.live += 1
-    if (i.last_status === 'SILENT') s.silent += 1
-    if (i.last_status === 'ERROR') s.error += 1
-    if ((i.last_distinct_closes ?? 0) >= 2) s.moving += 1
-    else if (i.last_status === 'LIVE') s.flat += 1
-  }
-  return s
 }

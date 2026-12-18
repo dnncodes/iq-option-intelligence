@@ -1,113 +1,80 @@
 import { useEffect, useState } from 'react'
-import { fetchHealth, type HealthStatus } from './api/health'
-import { fetchInstruments, summarise, type FeedSummary, type Instrument } from './api/instruments'
+import { fetchDashboard, fetchPerformance, type Dashboard, type Expiration, type Performance,
+  type Timeframe } from './api/dashboard'
+import { fetchInstruments, type Instrument } from './api/instruments'
+import { Header } from './dashboard/Header'
+import { StrategyGrid } from './dashboard/StrategyGrid'
+import { ConsensusCard, FinalSignalCard } from './dashboard/Summary'
+import { Filters } from './dashboard/Filters'
+import { MlPanel, OpportunitiesPanel, PerformancePanel, TechnicalPanel } from './dashboard/Analysis'
 
-type LoadState<T> =
-  | { kind: 'loading' }
-  | { kind: 'ok'; data: T }
-  | { kind: 'error'; message: string }
+const DEFAULT_ASSET = 1861
+const REFRESH_MS = 5000
 
-const PREVIEW_ROWS = 50
+interface Selection { asset: number; timeframe: Timeframe; expiration: Expiration }
 
-function useLoad<T>(load: (signal: AbortSignal) => Promise<T>): LoadState<T> {
-  const [state, setState] = useState<LoadState<T>>({ kind: 'loading' })
-  useEffect(() => {
-    const controller = new AbortController()
-    load(controller.signal)
-      .then((data) => setState({ kind: 'ok', data }))
-      .catch((err: unknown) => {
-        if (controller.signal.aborted) return
-        setState({ kind: 'error', message: err instanceof Error ? err.message : 'Unknown error' })
-      })
-    return () => controller.abort()
-    // load is a module-level function in every use; it never changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-  return state
-}
-
-function FeedPanel({ summary, rows }: { summary: FeedSummary; rows: Instrument[] }) {
-  return (
-    <>
-      <dl className="counts" data-testid="feed-summary">
-        <div><dt>Symbols</dt><dd>{summary.total}</dd></div>
-        <div><dt>Available</dt><dd>{summary.available}</dd></div>
-        <div><dt>Scanned</dt><dd>{summary.scanned}</dd></div>
-        <div><dt>Moving</dt><dd>{summary.moving}</dd></div>
-        <div><dt>Flat</dt><dd>{summary.flat}</dd></div>
-        <div><dt>Silent</dt><dd>{summary.silent}</dd></div>
-        <div><dt>Error</dt><dd>{summary.error}</dd></div>
-      </dl>
-      <table>
-        <thead>
-          <tr>
-            <th>Symbol</th><th>Section</th><th>Available</th><th>Scan</th>
-            <th>Frames</th><th>Distinct prices</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.slice(0, PREVIEW_ROWS).map((r) => (
-            <tr key={r.instrument_id}>
-              <td>{r.canonical_symbol}</td>
-              <td>{r.section ?? '-'}</td>
-              <td>{r.enabled === 1 && r.is_suspended === 0 ? 'yes' : 'no'}</td>
-              <td>{r.last_status ?? 'not scanned'}</td>
-              <td>{r.last_frames ?? '-'}</td>
-              <td>{r.last_distinct_closes ?? '-'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="note">
-        Showing {Math.min(PREVIEW_ROWS, rows.length)} of {rows.length}. Category is UNVERIFIED for
-        every symbol: no provider classification is available yet.
-      </p>
-    </>
-  )
-}
-
-// Signal generation only. No order execution.
+// Signal generation only. Every value shown comes from the platform's stored evidence.
 export default function App() {
-  const health = useLoad<HealthStatus>(fetchHealth)
-  const feed = useLoad<Instrument[]>(fetchInstruments)
+  const [sel, setSel] = useState<Selection>({ asset: DEFAULT_ASSET, timeframe: 'M1', expiration: '3m' })
+  const [assets, setAssets] = useState<Instrument[]>([])
+  const [dash, setDash] = useState<Dashboard | null>(null)
+  const [perf, setPerf] = useState<Performance | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const c = new AbortController()
+    fetchInstruments(c.signal)
+      .then((list) => setAssets(list.filter((i) => i.enabled === 1 && i.is_suspended === 0)))
+      .catch((e: unknown) => { if (!c.signal.aborted) setError(String(e)) })
+    return () => c.abort()
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    const load = () => {
+      const c = new AbortController()
+      fetchDashboard(sel, c.signal)
+        .then((d) => { if (!cancelled) { setDash(d); setError(null) } })
+        .catch((e: unknown) => { if (!cancelled && !c.signal.aborted) setError(String(e)) })
+      fetchPerformance({ asset: sel.asset, expiration: sel.expiration }, c.signal)
+        .then((p) => { if (!cancelled) setPerf(p) })
+        .catch(() => { if (!cancelled) setPerf(null) })
+      return c
+    }
+    let active = load()
+    const timer = window.setInterval(() => { active.abort(); active = load() }, REFRESH_MS)
+    return () => { cancelled = true; window.clearInterval(timer); active.abort() }
+  }, [sel])
 
   return (
     <main className="shell">
-      <header>
-        <h1>IQ Option AI Trading Intelligence</h1>
-        <p className="tagline">Signal generation only. No order execution.</p>
-      </header>
-
-      <section className="panel" aria-label="Backend status">
-        <h2>Backend status</h2>
-        {health.kind === 'loading' && <p>Checking backend...</p>}
-        {health.kind === 'ok' && (
-          <p data-testid="backend-status">
-            Backend {health.data.status} (version {health.data.version})
-          </p>
-        )}
-        {health.kind === 'error' && (
-          <p role="alert" data-testid="backend-error">
-            Backend unreachable: {health.message}
-          </p>
-        )}
-      </section>
-
-      <section className="panel" aria-label="Data feed">
-        <h2>Market catalogue and scan</h2>
-        {feed.kind === 'loading' && <p>Loading catalogue...</p>}
-        {feed.kind === 'error' && (
-          <p role="alert" data-testid="feed-error">Catalogue unavailable: {feed.message}</p>
-        )}
-        {feed.kind === 'ok' && feed.data.length === 0 && (
-          <p data-testid="feed-empty">
-            No catalogue synced yet. Run: python -m app.market.sync_catalogue --scan
-          </p>
-        )}
-        {feed.kind === 'ok' && feed.data.length > 0 && (
-          <FeedPanel summary={summarise(feed.data)} rows={feed.data} />
-        )}
-      </section>
+      {dash ? <Header data={dash} /> : <h1>IQ Option AI Trading Intelligence</h1>}
+      {error && <p role="alert" className="banner" data-testid="app-error">Cannot load dashboard: {error}</p>}
+      <Filters
+        assets={assets}
+        asset={sel.asset}
+        timeframe={sel.timeframe}
+        expiration={sel.expiration}
+        onAsset={(asset) => setSel((s) => ({ ...s, asset }))}
+        onTimeframe={(timeframe) => setSel((s) => ({ ...s, timeframe }))}
+        onExpiration={(expiration) => setSel((s) => ({ ...s, expiration }))}
+      />
+      {!dash && !error && <p className="muted">Loading dashboard...</p>}
+      {dash && (
+        <>
+          <OpportunitiesPanel data={dash} />
+          <StrategyGrid strategies={dash.strategies} />
+          <div className="summary-row">
+            <ConsensusCard data={dash} />
+            <FinalSignalCard data={dash} />
+          </div>
+          <section className="analysis" aria-label="Analysis panels">
+            <details open><summary>Technical analysis (S1–S3)</summary><TechnicalPanel data={dash} /></details>
+            <details><summary>ML analysis (6 models)</summary><MlPanel /></details>
+            <details open><summary>Performance and history</summary><PerformancePanel perf={perf} /></details>
+          </section>
+        </>
+      )}
     </main>
   )
 }

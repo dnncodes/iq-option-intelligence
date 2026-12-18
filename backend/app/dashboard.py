@@ -1,0 +1,207 @@
+"""Dashboard data, computed only from stored evidence.
+
+Every value is either produced by the platform or carries an explicit state:
+- a strategy is AVAILABLE, INSUFFICIENT_DATA (with the reason) or NOT_IMPLEMENTED;
+- the overall direction exists only when enough strategies agree (MIN_STRATEGY_CONVERGENCE);
+- probability is null until a validated history exists for the signal it describes.
+
+The API reads the database read-only. The recorder process is the only writer of bars.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from collections import Counter
+from collections.abc import Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from app.contracts.models import TIMEFRAME_SECONDS, Candle, Direction
+from app.evaluation.replay import history_summary
+from app.market.candles import SecondBar, SecondBarStore, aggregate
+from app.strategies.strategy_1 import Strategy1Template
+
+STRATEGY_IDS = tuple(f"strategy_{i}" for i in range(1, 8))
+STRATEGY_NAMES = {
+    "strategy_1": "Moving-average crossover (EvertonScript)",
+    "strategy_2": "ASSALTANDO A IQ1",
+    "strategy_3": "King",
+    "strategy_4": "Setup CIRCULO Pro",
+    "strategy_5": "Trader Price 2024",
+    "strategy_6": "IQSignal",
+    "strategy_7": "SCRIPT GAP TRADER",
+}
+FEED_STALE_SECONDS = 60
+MIN_DECIDED_FOR_PROBABILITY = 200
+# Candles a Strategy 1 decision needs: slow average plus signal smoothing, plus margin.
+STRATEGY_1_WINDOW = 34 + 5 + 2
+
+STATUS_AVAILABLE = "AVAILABLE"
+STATUS_INSUFFICIENT = "INSUFFICIENT_DATA"
+STATUS_NOT_IMPLEMENTED = "NOT_IMPLEMENTED"
+
+
+def expiration_seconds(expiration: str) -> int:
+    if not expiration.endswith("m") or not expiration[:-1].isdigit():
+        raise ValueError(f"unsupported expiration {expiration!r}")
+    return int(expiration[:-1]) * 60
+
+
+def open_readonly(database_url: str) -> sqlite3.Connection | None:
+    """Read-only connection, or None when the database does not exist yet."""
+    prefix = "sqlite:///"
+    if not database_url.startswith(prefix):
+        return None
+    path = Path(database_url[len(prefix):])
+    if not path.exists():
+        return None
+    return sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
+
+
+def _bars_since(conn: sqlite3.Connection, active_id: int, start: int) -> list[SecondBar]:
+    rows = conn.execute(
+        """SELECT instrument_id, second, open, high, low, close, volume, phase
+           FROM second_bars WHERE instrument_id = ? AND second >= ? ORDER BY second""",
+        (active_id, start),
+    ).fetchall()
+    return [SecondBar(active_id=r[0], second=r[1], open=r[2], high=r[3], low=r[4],
+                      close=r[5], volume=r[6], phase=r[7]) for r in rows]
+
+
+def _last_second(conn: sqlite3.Connection, active_id: int) -> int | None:
+    row = conn.execute(
+        "SELECT MAX(second) FROM second_bars WHERE instrument_id = ?", (active_id,)
+    ).fetchone()
+    return None if row is None or row[0] is None else int(row[0])
+
+
+def feed_status(conn: sqlite3.Connection | None, active_id: int, now_epoch: int) -> dict[str, Any]:
+    last = _last_second(conn, active_id) if conn is not None else None
+    if last is None:
+        return {"state": "NO_DATA", "last_bar_at": None, "age_seconds": None,
+                "stale_after_seconds": FEED_STALE_SECONDS}
+    age = max(0, now_epoch - last)
+    state = "LIVE" if age <= FEED_STALE_SECONDS else "STALE"
+    return {"state": state, "last_bar_at": _iso(last), "age_seconds": age,
+            "stale_after_seconds": FEED_STALE_SECONDS}
+
+
+def _iso(epoch: int) -> str:
+    return datetime.fromtimestamp(epoch, tz=UTC).isoformat()
+
+
+def strategy_1_status(conn: sqlite3.Connection | None, active_id: int,
+                      timeframe: str, last: int | None) -> dict[str, Any]:
+    base = {"strategy_id": "strategy_1", "name": STRATEGY_NAMES["strategy_1"],
+            "direction": None, "reason": None}
+    if conn is None or last is None:
+        return {**base, "status": STATUS_INSUFFICIENT, "reason": "no stored bars yet"}
+    span = TIMEFRAME_SECONDS[timeframe]
+    bars = _bars_since(conn, active_id, last - STRATEGY_1_WINDOW * span - span)
+    store = SecondBarStore(max_seconds=len(bars) + 10)
+    for b in bars:
+        store.add(b)
+    candles: list[Candle] = aggregate(store, active_id, timeframe, last + 1)
+    template = Strategy1Template(lambda _i, _tf: candles)
+    result = template.evaluate(active_id, timeframe,
+                               datetime.fromtimestamp(last, tz=UTC))
+    if result.validity and result.direction in (Direction.BUY, Direction.SELL, Direction.NEUTRAL):
+        return {**base, "status": STATUS_AVAILABLE, "direction": result.direction.value,
+                "reason": None}
+    reason = result.rejection_reasons[0] if result.rejection_reasons else "no valid result"
+    return {**base, "status": STATUS_INSUFFICIENT, "reason": reason}
+
+
+def _not_implemented(strategy_id: str) -> dict[str, Any]:
+    return {"strategy_id": strategy_id, "name": STRATEGY_NAMES[strategy_id],
+            "status": STATUS_NOT_IMPLEMENTED, "direction": None,
+            "reason": "report only; no template loaded (see docs/strategies)"}
+
+
+def consensus(strategies: Sequence[dict[str, Any]], threshold: int) -> dict[str, Any]:
+    """Overall direction only when at least `threshold` available strategies agree and win."""
+    available = [s for s in strategies if s["status"] == STATUS_AVAILABLE]
+    counts = Counter(s["direction"] for s in available)
+    buy, sell = counts.get("BUY", 0), counts.get("SELL", 0)
+    best = max(buy, sell)
+    direction = None
+    state = "NO_CONSENSUS"
+    if best >= threshold and buy != sell:
+        direction = "BUY" if buy > sell else "SELL"
+        state = "CONSENSUS"
+    return {"state": state, "direction": direction, "buy": buy, "sell": sell,
+            "neutral": counts.get("NEUTRAL", 0), "available": len(available),
+            "total": len(STRATEGY_IDS), "threshold": threshold}
+
+
+def probability_block(conn: sqlite3.Connection | None, active_id: int,
+                      expiration: str) -> dict[str, Any]:
+    """The final signal has no validated history yet, so no probability is reported."""
+    if conn is None:
+        decided = 0
+    else:
+        summary = history_summary(conn, active_id, expiration_seconds(expiration))
+        decided = summary.decided
+    if decided < MIN_DECIDED_FOR_PROBABILITY:
+        reason = (f"not validated: {decided} decided Strategy 1 trades at {expiration}, "
+                  f"{MIN_DECIDED_FOR_PROBABILITY} required")
+    else:
+        reason = ("not validated: no history exists yet for combined (consensus) signals; "
+                  "Strategy 1 history alone does not describe the final signal")
+    return {"value": None, "reason": reason, "strategy_1_decided": decided}
+
+
+def catalogue_block(conn: sqlite3.Connection | None, active_id: int) -> dict[str, Any]:
+    empty = {"category": None, "canonical_symbol": None, "last_scan_status": None,
+             "last_distinct_closes": None, "last_scanned_at": None}
+    if conn is None:
+        return empty
+    row = conn.execute(
+        """SELECT i.category, i.canonical_symbol,
+                  (SELECT s.status FROM candle_scans s WHERE s.instrument_id = i.instrument_id
+                   ORDER BY s.scanned_at DESC, s.scan_id DESC LIMIT 1),
+                  (SELECT s.distinct_closes FROM candle_scans s
+                   WHERE s.instrument_id = i.instrument_id
+                   ORDER BY s.scanned_at DESC, s.scan_id DESC LIMIT 1),
+                  (SELECT s.scanned_at FROM candle_scans s WHERE s.instrument_id = i.instrument_id
+                   ORDER BY s.scanned_at DESC, s.scan_id DESC LIMIT 1)
+           FROM instruments i WHERE i.instrument_id = ?""",
+        (active_id,),
+    ).fetchone()
+    if row is None:
+        return empty
+    return {"category": row[0], "canonical_symbol": row[1], "last_scan_status": row[2],
+            "last_distinct_closes": row[3], "last_scanned_at": row[4]}
+
+
+def build_dashboard(conn: sqlite3.Connection | None, active_id: int, timeframe: str,
+                    expiration: str, now_epoch: int, threshold: int) -> dict[str, Any]:
+    if timeframe not in TIMEFRAME_SECONDS:
+        raise ValueError(f"unsupported timeframe {timeframe!r}")
+    feed = feed_status(conn, active_id, now_epoch)
+    last = _last_second(conn, active_id) if conn is not None else None
+    s1 = strategy_1_status(conn, active_id, timeframe, last)
+    strategies = [s1] + [_not_implemented(sid) for sid in STRATEGY_IDS[1:]]
+    agreement = consensus(strategies, threshold)
+    # Top five needs five assets with results; only one asset is evaluated today.
+    evaluated_assets = 1 if s1["status"] == STATUS_AVAILABLE else 0
+    return {
+        "asset": {"active_id": active_id, **catalogue_block(conn, active_id)},
+        "timeframe": timeframe,
+        "expiration": expiration,
+        "generated_at": _iso(now_epoch),
+        "feed": feed,
+        "strategies": strategies,
+        "consensus": agreement,
+        "final_signal": {
+            "direction": agreement["direction"],
+            "state": agreement["state"],
+            "probability": probability_block(conn, active_id, expiration),
+        },
+        "top_opportunities": {
+            "items": [],
+            "reason": (f"{evaluated_assets} of 5 assets have a strategy result; "
+                       "ranking needs five"),
+        },
+    }
