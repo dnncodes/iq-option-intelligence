@@ -1,9 +1,9 @@
 """Replay stored one-second bars through Strategy 1 and score the signals.
 
-Pipeline (no parameter is tuned here):
+Pipeline (no parameter is chosen here; see optimise.py for the selection rule):
 1. Stored seconds -> closed one-minute candles (partial minutes are never used).
-2. Strategy 1 is evaluated at every closed minute on the last MIN_CANDLES
-   contiguous candles only. A gap makes the window unavailable, so no signal
+2. Strategy 1 is evaluated at every closed minute on the last `window` contiguous
+   candles only. A gap makes the window unavailable, so no signal
    is produced across a missing period.
 3. Each signal is labelled at 2, 3 and 5 minutes with the evaluation layer.
 4. Results are split by time with an embargo; the test part is the headline.
@@ -19,25 +19,49 @@ from pathlib import Path
 
 from app.contracts.models import TIMEFRAME_SECONDS, Candle, Direction
 from app.evaluation.outcomes import Labelled, Signal, label
-from app.evaluation.stats import Summary, embargoed_split, summarise
+from app.evaluation.stats import Summary, summarise
 from app.market.candles import SecondBar, SecondBarStore, aggregate
 from app.storage.bars import SecondBarRepository
-from app.strategies.strategy_1 import MIN_CANDLES, contiguous_tail, crossover_direction
+from app.strategies.strategy_1 import (
+    FAST_PERIOD,
+    SIGNAL_PERIOD,
+    SLOW_PERIOD,
+    contiguous_tail,
+    crossover_direction,
+)
 
 EXPIRIES = (120, 180, 300)
 TIMEFRAME = "M1"
 SPAN = TIMEFRAME_SECONDS[TIMEFRAME]
 
 
-def strategy_1_signals(candles: Sequence[Candle]) -> list[Signal]:
-    """Signals from closed candles. Each decision uses only the last MIN_CANDLES minutes."""
+@dataclass(frozen=True)
+class Params:
+    fast: int = FAST_PERIOD
+    slow: int = SLOW_PERIOD
+    signal: int = SIGNAL_PERIOD
+
+    @property
+    def window(self) -> int:
+        """Candles a decision needs: the slow average plus the signal smoothing."""
+        return self.slow + self.signal
+
+
+SOURCE_PARAMS = Params()
+
+
+def strategy_1_signals(candles: Sequence[Candle], params: Params = SOURCE_PARAMS) -> list[Signal]:
+    """Signals from closed candles. Each decision uses only the last `params.window` minutes."""
     complete = sorted((c for c in candles if c.is_complete), key=lambda c: c.open_time)
     signals: list[Signal] = []
-    for k in range(MIN_CANDLES - 1, len(complete)):
-        window = contiguous_tail(complete[k + 1 - MIN_CANDLES : k + 1], SPAN)
-        if len(window) != MIN_CANDLES:
+    w = params.window
+    for k in range(w - 1, len(complete)):
+        window = contiguous_tail(complete[k + 1 - w : k + 1], SPAN)
+        if len(window) != w:
             continue  # a gap inside the window: no decision, as in the live template
-        direction = crossover_direction([c.close for c in window])
+        direction = crossover_direction(
+            [c.close for c in window], params.fast, params.slow, params.signal
+        )
         if direction in (Direction.BUY, Direction.SELL):
             decision_second = int(complete[k].close_time.timestamp()) - 1
             signals.append(Signal(decision_second, direction.value))
@@ -63,7 +87,12 @@ def load_bars(conn: sqlite3.Connection, active_id: int) -> list[SecondBar]:
     return repo.bars(active_id, rows[0], rows[1] + 1)
 
 
-def run(conn: sqlite3.Connection, active_id: int, train_fraction: float = 0.5) -> Report:
+def run(
+    conn: sqlite3.Connection,
+    active_id: int,
+    train_fraction: float = 0.5,
+    params: Params = SOURCE_PARAMS,
+) -> Report:
     bars = load_bars(conn, active_id)
     if not bars:
         empty: dict[int, Summary] = {e: Summary(e) for e in EXPIRIES}
@@ -73,17 +102,14 @@ def run(conn: sqlite3.Connection, active_id: int, train_fraction: float = 0.5) -
         store.add(b)
     now_second = bars[-1].second + 1
     candles = aggregate(store, active_id, TIMEFRAME, now_second)
-    signals = strategy_1_signals(candles)
+    signals = strategy_1_signals(candles, params)
     by_second = {b.second: b for b in bars}
     labelled: list[Labelled] = [label(s, by_second, e) for s in signals for e in EXPIRIES]
-    train_sig, test_sig = embargoed_split(
-        signals, key=lambda s: s.second, train_fraction=train_fraction,
-        embargo_seconds=max(EXPIRIES) + 1,
-    )
-    train_keys = {(s.second, s.direction) for s in train_sig}
-    test_keys = {(s.second, s.direction) for s in test_sig}
-    train = [r for r in labelled if (r.signal.second, r.signal.direction) in train_keys]
-    test = [r for r in labelled if (r.signal.second, r.signal.direction) in test_keys]
+    # One fixed time cutoff for every parameter set, so candidates share the same periods.
+    cutoff = bars[0].second + int((bars[-1].second - bars[0].second) * train_fraction)
+    embargo = max(EXPIRIES) + 1
+    train = [r for r in labelled if r.signal.second < cutoff]
+    test = [r for r in labelled if r.signal.second >= cutoff + embargo]
     return Report(
         bars_stored=len(bars),
         candles_closed=sum(1 for c in candles if c.is_complete),
