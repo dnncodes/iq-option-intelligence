@@ -116,8 +116,8 @@ def family_cell(conn: sqlite3.Connection, instrument_id: int, strategy: str) -> 
     return "RUN", "; ".join(parts)
 
 
-def family_is_event_only(strategy: str, family: str) -> bool:  # noqa: ARG001 - all families of 5
-    return strategy == "strategy_5"
+def family_is_event_only(strategy: str, family: str) -> bool:
+    return family in getattr(MODULES[strategy], "EVENT_FAMILIES", ())
 
 
 def build_rows(conn: sqlite3.Connection) -> list[SymbolRow]:
