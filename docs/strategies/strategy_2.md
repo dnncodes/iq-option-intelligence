@@ -1,6 +1,10 @@
 # Strategy 2: "ASSALTANDO A IQ1" (technical report)
 
-Status: **not implemented.** The source has seven signal families, and its inputs depend on lists that were not supplied. Implementation waits for the decisions listed at the end.
+Status: **six signal families implemented as pure functions, not registered.** Code: `backend/app/strategies/strategy_2.py`, tests: `backend/tests/test_strategy_2.py` (10 hand-checked cases, one per condition). The source has seven signal families in its plotting code, and the histogram family is the one on by default. The source's averages and price-source lists were not supplied, so the caller must supply the moving-average series. The slot is not registered until the three decisions at the end are made.
+
+Family mapping: the source's `Call`/`Put` (Engulfing), `Call1`/`Put1` (Double engulfing), `Call2`/`Put2` (Outside bar), `Call3`/`Put3` (MACD cross), `Call4`/`Put4` (MACD zero cross), and `Call5`/`Put5` (Histogram cross) are the six families. The source's ` Call` and `Put` labels map to BUY and SELL.
+
+Note from the fixtures: a single upward MACD move fires the MACD cross, the zero cross and the histogram cross on the same bar. Any combination rule must decide how to count those.
 
 ## Source facts
 
