@@ -39,6 +39,11 @@ Implemented in `backend/app/strategies/strategy_1.py`.
 
 `backend/tests/test_strategy_1.py` covers SMA and WMA values, the not-enough-history case, a BUY and a SELL crossover on sequences checked by hand (the BUY case gives a slow SMA of 13.82 and a difference of 26.18), a flat series, and a steady rise.
 
+## Verification (2026-12-18)
+
+- `backend/tests/test_strategy_1_reference.py` compares the production crossover with a naive reference written from the definitions. It agrees on about 8,000 prefixes of random walks and on a structured series.
+- Replay on the 7,424 stored EUR/USD one-minute candles in two contiguous runs (301 and 7,199 candles, split by the weekend closure): 1,128 BUY windows, 1,128 SELL windows, 5,168 NEUTRAL. A crossover therefore occurs in about 30% of windows, roughly one every three minutes. This is a frequency measure only. It is not a win rate, and no probability is derived from it.
+
 ## Open items
 
 - Check that the live candle feed supplies completed candles in order. The template ignores any candle still forming.
