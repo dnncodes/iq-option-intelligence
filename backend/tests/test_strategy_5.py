@@ -3,22 +3,29 @@ from app.strategies import strategy_5
 from app.strategies.families import OHLC
 
 
+def _bars(closes):
+    return [OHLC(open=c, high=c, low=c, close=c) for c in closes]
+
+
 def test_count_of_nine_is_a_sell_setup_event_with_no_direction():
-    bars = [OHLC(open=c, high=c, low=c, close=c) for c in [float(i + 1) for i in range(14)]]
-    out = strategy_5.evaluate(bars)
-    # Rising closes: the up count starts at bar 4 and reaches 9 at bar 12.
+    out = strategy_5.evaluate(_bars([float(i + 1) for i in range(14)]))
     assert out["td_setup_sell"] == [(12, Direction.NEUTRAL)]
     assert out["td_setup_buy"] == []
 
 
-def test_no_buy_or_sell_direction_is_ever_produced():
-    closes = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 9.0, 8.0, 7.0, 6.0, 5.0, 4.0,
-              3.0, 2.0, 1.0]
-    bars = [OHLC(open=c, high=c, low=c, close=c) for c in closes]
-    for hits in strategy_5.evaluate(bars).values():
-        assert all(direction is Direction.NEUTRAL for _, direction in hits)
+def test_source_setup_events_never_carry_a_direction():
+    closes = [float(i) for i in range(1, 11)] + [float(i) for i in range(9, 0, -1)]
+    out = strategy_5.evaluate(_bars(closes))
+    for family in strategy_5.EVENT_FAMILIES:
+        assert all(direction is Direction.NEUTRAL for _, direction in out[family])
+
+
+def test_candidate_reversal_is_opposite_to_the_setup_it_follows():
+    closes = [float(i) for i in range(1, 15)]  # up-count of 9 completes at bar 12
+    out = strategy_5.evaluate(_bars(closes))
+    assert out["td_reversal_sell"] == [(12, Direction.SELL)]
+    assert out["td_reversal_buy"] == []
 
 
 def test_short_series_has_no_setups():
-    bars = [OHLC(open=1.0, high=1.0, low=1.0, close=1.0)] * 4
-    assert all(hits == [] for hits in strategy_5.evaluate(bars).values())
+    assert all(hits == [] for hits in strategy_5.evaluate(_bars([1.0] * 4)).values())
