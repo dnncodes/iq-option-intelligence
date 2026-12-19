@@ -1,0 +1,35 @@
+{
+  "generated_utc": "2026-12-19T12:08:13.597177+00:00",
+  "signal": {
+    "family": "strategy_4.bear_down",
+    "direction": "SELL",
+    "instrument_id": 1938,
+    "decision_candle_open_utc": "2026-12-19T09:42:00+00:00",
+    "expiry_minutes": 3,
+    "passes_pass_mark": false,
+    "training": {
+      "decided": 67988,
+      "wins": 34193,
+      "rate": 0.5029,
+      "wilson95": [
+        0.4992,
+        0.5067
+      ]
+    },
+    "held_out": {
+      "decided": 67622,
+      "wins": 33581,
+      "rate": 0.4966,
+      "wilson95": [
+        0.4928,
+        0.5004
+      ]
+    },
+    "holm_adjusted_p": 0.8950820238953666,
+    "most_recent_fire_outcome": "UNRESOLVED",
+    "ev_per_unit": null,
+    "ev_note": "payout ratio not verified; expected value not computed",
+    "combined_admitted_families": 0
+  },
+  "note": "Best-available signal. Not a qualifying signal unless passes_pass_mark is true."
+}
