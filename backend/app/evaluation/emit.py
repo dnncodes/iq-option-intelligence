@@ -26,6 +26,8 @@ from app.evaluation.defaults import QUALITY
 from app.evaluation.minute_replay import MINUTE
 from app.evaluation.outcomes import Outcome
 from app.evaluation.selection import (
+    BLOCKED_STRATEGIES,
+    DEFAULT_STRATEGIES,
     SCORE_MINUTES,
     Hit,
     SymbolData,
@@ -33,6 +35,9 @@ from app.evaluation.selection import (
     run,
 )
 from app.evaluation.stats import wilson_interval
+
+# A signal older than this is flagged stale; the goal's emit interval is 10-15 minutes.
+MAX_SIGNAL_AGE_MINUTES = 15
 
 
 def best_available(conn: sqlite3.Connection, instrument_ids: list[int],
@@ -77,8 +82,10 @@ def best_available(conn: sqlite3.Connection, instrument_ids: list[int],
         "instrument_id": d.instrument_id,
         "decision_candle_open_utc": datetime.fromtimestamp(hit.decision_open, tz=UTC).isoformat(),
         "decision_candle_age_minutes": round((now_ts - close_utc) / 60, 1),
+        "stale": (now_ts - close_utc) / 60 > MAX_SIGNAL_AGE_MINUTES,
         "expiry_minutes": SCORE_MINUTES,
         "passes_pass_mark": family in res["admitted"],  # type: ignore[operator]
+        "training_rate_above_half": tw / td > 0.5,
         "training": {"decided": td, "wins": tw, "rate": round(tw / td, 4),
                      "wilson95": [round(lo, 4), round(hi, 4)]},
         "held_out": {"decided": held.decided, "wins": held.wins,
@@ -106,6 +113,8 @@ def emit_once(db: str, out: Path) -> dict[str, object]:
     payload = {
         "generated_utc": datetime.now(UTC).isoformat(),
         "compute_seconds": elapsed,
+        "strategies_evaluated": list(DEFAULT_STRATEGIES),
+        "strategies_blocked": BLOCKED_STRATEGIES,
         "signal": signal,
         "note": "Best-available signal. Not a qualifying signal unless passes_pass_mark is true.",
     }
@@ -122,12 +131,17 @@ def main(argv: list[str] | None = None) -> int:
                     help="Re-emit on this interval (0 = run once).")
     ap.add_argument("--runs", type=int, default=1, help="With --every-seconds: number of runs.")
     args = ap.parse_args(argv)
+    status = 0
     for i in range(args.runs):
+        started = time.monotonic()
         payload = emit_once(args.db, args.out)
         print(json.dumps(payload, indent=2))
+        signal = payload["signal"]
+        if signal is None or signal["stale"]:
+            status = 2  # no signal, or the decision candle is older than the interval
         if args.every_seconds and i + 1 < args.runs:
-            time.sleep(args.every_seconds)
-    return 0
+            time.sleep(max(0.0, args.every_seconds - (time.monotonic() - started)))
+    return status
 
 
 if __name__ == "__main__":

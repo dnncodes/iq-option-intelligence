@@ -40,6 +40,7 @@ from app.evaluation.multiplicity import (
 )
 from app.evaluation.outcomes import Labelled as Result
 from app.evaluation.outcomes import Outcome, Signal
+from app.evaluation.replay import SOURCE_PARAMS, strategy_1_signals
 from app.evaluation.stats import Summary, summarise, wilson_interval
 
 ALPHA = 0.05  # family-wise error rate for admission
@@ -87,14 +88,22 @@ def _symbol_data(conn: sqlite3.Connection, instrument_id: int,
     cutoff = first + int((last - first) * QUALITY.train_fraction)
     data = SymbolData(instrument_id, opens, closes, cutoff, cutoff + QUALITY.embargo_seconds)
     for strategy in strategies:
+        if strategy == STRATEGY_1:
+            for run in contiguous_runs(candles):
+                for sig in strategy_1_signals(run, SOURCE_PARAMS):
+                    decision_open = sig.second - (MINUTE - 1)
+                    data.hits.append(Hit(f"{strategy}.signal", decision_open, sig.direction))
+            continue
         module: ModuleType = MODULES[strategy]
-        events = set(getattr(module, "EVENT_FAMILIES", ()))
+        # Event-only families have no direction; non-source families are not from the source.
+        excluded = set(getattr(module, "EVENT_FAMILIES", ())) | set(
+            getattr(module, "NON_SOURCE_FAMILIES", ()))
         for run in contiguous_runs(candles):
             bars, times = _bars(run)
             if len(bars) < module.MIN_BARS:
                 continue
             for family, hits in module.evaluate(bars, times).items():
-                if family in events:
+                if family in excluded:
                     continue
                 for index, direction in hits:
                     if direction.value in ("BUY", "SELL"):
@@ -245,7 +254,12 @@ def per_family_test(
     return result
 
 
-DEFAULT_STRATEGIES = ("strategy_3", "strategy_4", "strategy_5", "strategy_6", "strategy_7")
+STRATEGY_1 = "strategy_1"
+# Strategy 1 uses the source defaults only (SOURCE_PARAMS), never tuned on this data.
+# Strategy 2 is not evaluated: its averages list is missing from the source (BLOCKED).
+DEFAULT_STRATEGIES = (STRATEGY_1, "strategy_3", "strategy_4", "strategy_5", "strategy_6",
+                      "strategy_7")
+BLOCKED_STRATEGIES = {"strategy_2": "averages list missing from the source"}
 
 
 def run(conn: sqlite3.Connection, instrument_ids: list[int],

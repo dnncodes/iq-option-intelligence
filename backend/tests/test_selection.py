@@ -62,3 +62,18 @@ def test_family_with_rate_at_half_or_below_is_never_admitted():
     from app.evaluation.selection import select as sel
 
     assert sel({"low": (4_800, 10_000)}) == {}
+
+
+def test_selection_covers_strategy_1_and_blocks_strategy_2():
+    from app.evaluation.selection import BLOCKED_STRATEGIES, DEFAULT_STRATEGIES
+
+    assert "strategy_1" in DEFAULT_STRATEGIES
+    assert "strategy_2" not in DEFAULT_STRATEGIES
+    assert "strategy_2" in BLOCKED_STRATEGIES
+
+
+def test_non_source_reversal_families_are_excluded_from_selection():
+    from app.strategies import strategy_5
+
+    assert set(strategy_5.NON_SOURCE_FAMILIES) == {"td_reversal_sell", "td_reversal_buy"}
+    assert set(strategy_5.NON_SOURCE_FAMILIES) <= set(strategy_5.FAMILIES)

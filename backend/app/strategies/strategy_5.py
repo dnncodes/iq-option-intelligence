@@ -22,9 +22,11 @@ from app.strategies.families import OHLC, Signals
 
 # td_setup_* are events from the source (no direction). td_reversal_* are a CANDIDATE rule that
 # is NOT in the source: after a completed up-count of 9 trade SELL, after a down-count of 9 trade
-# BUY. Candidates are admitted only by the training-period selection in app.evaluation.selection.
+# BUY. The candidates are reported by the family replay only; the family selection excludes them
+# (NON_SOURCE_FAMILIES), so they can never reach an emitted signal.
 FAMILIES = ("td_setup_sell", "td_setup_buy", "td_reversal_sell", "td_reversal_buy")
 EVENT_FAMILIES = ("td_setup_sell", "td_setup_buy")
+NON_SOURCE_FAMILIES = ("td_reversal_sell", "td_reversal_buy")
 SETUP_COUNT = 9
 LOOKBACK = 4
 MIN_BARS = LOOKBACK + 1
