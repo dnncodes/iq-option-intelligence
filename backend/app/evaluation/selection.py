@@ -72,6 +72,7 @@ class SymbolData:
     cutoff: int
     embargo_start: int
     hits: list[Hit] = field(default_factory=list)
+    labels: dict[Hit, dict[int, Outcome]] = field(default_factory=dict)  # memo, see _label
 
 
 def _symbol_data(conn: sqlite3.Connection, instrument_id: int,
@@ -102,10 +103,15 @@ def _symbol_data(conn: sqlite3.Connection, instrument_id: int,
 
 
 def _label(data: SymbolData, hit: Hit) -> dict[int, Outcome]:
+    """Outcome of one hit at every expiry. Memoised: the same hit is labelled once per run."""
+    cached = data.labels.get(hit)
+    if cached is not None:
+        return cached
     out: dict[int, Outcome] = {}
     for m in EXPIRY_MINUTES:
         sig = Signal(hit.decision_open + MINUTE - 1, hit.direction)
         out[m] = label_minutes(sig, hit.decision_open, data.opens, data.closes, m).outcome
+    data.labels[hit] = out
     return out
 
 
@@ -255,6 +261,7 @@ def run(conn: sqlite3.Connection, instrument_ids: list[int],
     correction = correction_report(stats)
     families = sorted({h.family for d in datasets for h in d.hits})
     return {
+        "datasets": datasets,
         "symbols": len(datasets),
         "train_stats": stats,
         "admitted": admitted,

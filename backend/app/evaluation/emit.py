@@ -1,9 +1,9 @@
 """Emit the best-available signal, labelled honestly.
 
-Rule (decided by the owner for this run): if no family passes the admission test, the family with
-the highest TRAINING win rate at the score expiry is emitted, provided it has at least
-QUALITY.min_decided decided trades and a training rate above 0.5. The signal is marked
-`passes_pass_mark: false` whenever the Holm test does not admit it.
+Rule: the family with the highest TRAINING win rate at the score expiry is emitted, provided it has
+at least QUALITY.min_decided decided training trades and has a fire on some symbol. The signal is
+marked `passes_pass_mark: false` whenever the Holm test does not admit it. The pass mark does not
+gate emission, so a run always yields a signal when any family has enough data.
 
 Honesty rules:
 - The family is ranked on training trades only. Held-out numbers are reported next to it and are
@@ -18,54 +18,65 @@ from __future__ import annotations
 import argparse
 import json
 import sqlite3
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 
 from app.evaluation.defaults import QUALITY
+from app.evaluation.minute_replay import MINUTE
 from app.evaluation.outcomes import Outcome
 from app.evaluation.selection import (
-    DEFAULT_STRATEGIES,
     SCORE_MINUTES,
+    Hit,
+    SymbolData,
     _label,
-    _symbol_data,
     run,
 )
 from app.evaluation.stats import wilson_interval
 
 
-def best_available(conn: sqlite3.Connection, instrument_ids: list[int]) -> dict[str, object] | None:
+def best_available(conn: sqlite3.Connection, instrument_ids: list[int],
+                   now: int | None = None) -> dict[str, object] | None:
+    """Best family by TRAINING win rate, with its latest decision candle across all symbols.
+
+    A family qualifies for ranking if it has at least QUALITY.min_decided decided training trades.
+    The pass mark (Holm admission) is reported in `passes_pass_mark`; it does not gate emission.
+    """
     res = run(conn, instrument_ids)
     stats: dict[str, tuple[int, int]] = res["train_stats"]  # type: ignore[assignment]
     candidates = {f: (w, d) for f, (w, d) in stats.items() if d >= QUALITY.min_decided}
-    ranked = sorted(candidates.items(), key=lambda kv: kv[1][0] / kv[1][1],
-                    reverse=True)
-    ranked = [(f, wd) for f, wd in ranked if wd[0] / wd[1] > 0.5]
-    if not ranked:
+    if not candidates:
         return None
-    family, (tw, td) = ranked[0]
+    ranked = sorted(candidates.items(), key=lambda kv: (kv[1][0] / kv[1][1], kv[0]), reverse=True)
+    datasets: list[SymbolData] = res["datasets"]  # type: ignore[assignment]
+    # Walk families best-first and take the first one that has a fire on some symbol.
+    chosen: tuple[str, int, int, Hit, SymbolData] | None = None
+    for family, (tw, td) in ranked:
+        latest: tuple[Hit, SymbolData] | None = None
+        for d in datasets:
+            for hit in d.hits:
+                if hit.family != family:
+                    continue
+                if latest is None or hit.decision_open > latest[0].decision_open:
+                    latest = (hit, d)
+        if latest is not None:
+            chosen = (family, tw, td, latest[0], latest[1])
+            break
+    if chosen is None:
+        return None
+    family, tw, td, hit, d = chosen
     lo, hi = wilson_interval(tw, td)
     held = res["per_family_test"][family][SCORE_MINUTES]  # type: ignore[index]
     adj: dict[str, float] = res["correction"]["holm_adjusted"]  # type: ignore[index]
-    # Find the most recent decision candle at which this family fired, across all symbols.
-    latest = None
-    for iid in instrument_ids:
-        d = _symbol_data(conn, iid, DEFAULT_STRATEGIES)
-        if d is None:
-            continue
-        for hit in d.hits:
-            if hit.family != family:
-                continue
-            if latest is None or hit.decision_open > latest[0].decision_open:
-                latest = (hit, iid, d)
-    if latest is None:
-        return None
-    hit, iid, d = latest
     outcome = _label(d, hit)[SCORE_MINUTES]
+    close_utc = hit.decision_open + MINUTE
+    now_ts = int(datetime.now(UTC).timestamp()) if now is None else now
     return {
         "family": family,
         "direction": hit.direction,
-        "instrument_id": iid,
+        "instrument_id": d.instrument_id,
         "decision_candle_open_utc": datetime.fromtimestamp(hit.decision_open, tz=UTC).isoformat(),
+        "decision_candle_age_minutes": round((now_ts - close_utc) / 60, 1),
         "expiry_minutes": SCORE_MINUTES,
         "passes_pass_mark": family in res["admitted"],  # type: ignore[operator]
         "training": {"decided": td, "wins": tw, "rate": round(tw / td, 4),
@@ -82,26 +93,40 @@ def best_available(conn: sqlite3.Connection, instrument_ids: list[int]) -> dict[
     }
 
 
-def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Emit the best-available signal to a file.")
-    ap.add_argument("--db", default="data/iq_intelligence.db")
-    ap.add_argument("--out", type=Path, default=Path("../docs/signals/latest-signal.json"))
-    args = ap.parse_args(argv)
-    conn = sqlite3.connect(f"file:{args.db}?mode=ro", uri=True)
+def emit_once(db: str, out: Path) -> dict[str, object]:
+    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     try:
         ids = [int(r[0]) for r in conn.execute(
             "SELECT instrument_id FROM catalogue_detail ORDER BY instrument_id")]
+        started = time.monotonic()
         signal = best_available(conn, ids)
+        elapsed = round(time.monotonic() - started, 1)
     finally:
         conn.close()
     payload = {
         "generated_utc": datetime.now(UTC).isoformat(),
+        "compute_seconds": elapsed,
         "signal": signal,
         "note": "Best-available signal. Not a qualifying signal unless passes_pass_mark is true.",
     }
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps(payload, indent=2))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    return payload
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Emit the best-available signal to a file.")
+    ap.add_argument("--db", default="data/iq_intelligence.db")
+    ap.add_argument("--out", type=Path, default=Path("../docs/signals/latest-signal.json"))
+    ap.add_argument("--every-seconds", type=int, default=0,
+                    help="Re-emit on this interval (0 = run once).")
+    ap.add_argument("--runs", type=int, default=1, help="With --every-seconds: number of runs.")
+    args = ap.parse_args(argv)
+    for i in range(args.runs):
+        payload = emit_once(args.db, args.out)
+        print(json.dumps(payload, indent=2))
+        if args.every_seconds and i + 1 < args.runs:
+            time.sleep(args.every_seconds)
     return 0
 
 

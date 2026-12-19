@@ -1,31 +1,33 @@
 {
-  "generated_utc": "2026-12-19T12:08:13.597177+00:00",
+  "generated_utc": "2026-12-19T20:01:05.939690+00:00",
+  "compute_seconds": 182.1,
   "signal": {
     "family": "strategy_4.bear_down",
     "direction": "SELL",
-    "instrument_id": 1938,
-    "decision_candle_open_utc": "2026-12-19T09:42:00+00:00",
+    "instrument_id": 2438,
+    "decision_candle_open_utc": "2026-12-19T19:57:00+00:00",
+    "decision_candle_age_minutes": 3.1,
     "expiry_minutes": 3,
     "passes_pass_mark": false,
     "training": {
-      "decided": 67988,
-      "wins": 34193,
-      "rate": 0.5029,
+      "decided": 71445,
+      "wins": 35908,
+      "rate": 0.5026,
       "wilson95": [
-        0.4992,
-        0.5067
+        0.4989,
+        0.5063
       ]
     },
     "held_out": {
-      "decided": 67622,
-      "wins": 33581,
+      "decided": 71081,
+      "wins": 35299,
       "rate": 0.4966,
       "wilson95": [
-        0.4928,
-        0.5004
+        0.4929,
+        0.5003
       ]
     },
-    "holm_adjusted_p": 0.8950820238953666,
+    "holm_adjusted_p": 1.0,
     "most_recent_fire_outcome": "UNRESOLVED",
     "ev_per_unit": null,
     "ev_note": "payout ratio not verified; expected value not computed",
