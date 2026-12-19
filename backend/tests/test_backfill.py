@@ -1,6 +1,12 @@
 import sqlite3
 
-from app.market.backfill import parse_history_candles, store_rows
+from app.market.backfill import (
+    candle_ts,
+    in_window,
+    next_cursor,
+    parse_history_candles,
+    store_rows,
+)
 from app.storage.migrations import apply_migrations
 
 T = 1797631140
@@ -73,3 +79,44 @@ def test_check_constraint_blocks_invalid_row_at_database_level():
     except sqlite3.IntegrityError:
         return
     raise AssertionError("invalid OHLC was stored")
+
+
+def test_infinite_price_is_rejected_not_stored():
+    page = parse_history_candles([candle(T, h=float("inf"))], 1861, 60)
+    assert page.rejected == 1 and page.rows == []
+
+
+def test_nan_and_infinite_volume_are_rejected():
+    nan_vol = parse_history_candles([candle(T, vol=float("nan"))], 1861, 60)
+    inf_vol = parse_history_candles([candle(T, vol=float("inf"))], 1861, 60)
+    assert nan_vol.rejected == 1 and inf_vol.rejected == 1
+
+
+def test_candle_without_usable_open_time_is_rejected_and_does_not_abort_the_page():
+    no_from = {"open": 1.0, "max": 1.2, "min": 0.9, "close": 1.1, "volume": 5}
+    page = parse_history_candles([no_from, candle(T)], 1861, 60)
+    assert page.rejected == 1 and len(page.rows) == 1
+
+
+def test_boolean_or_non_finite_open_time_is_unusable():
+    assert candle_ts({"from": True}) is None
+    assert candle_ts({"from": float("nan")}) is None
+    assert candle_ts({"from": "1797631140"}) == 1797631140
+
+
+def test_next_cursor_walks_back_one_page_and_stops_at_start():
+    page = [candle(T + 60), candle(T)]
+    assert next_cursor(page, 60, start_ts=T - 10_000) == T - 60
+    assert next_cursor(page, 60, start_ts=T) is None
+
+
+def test_next_cursor_ignores_malformed_candles_and_stops_when_none_are_usable():
+    malformed = {"open": 1.0}
+    assert next_cursor([malformed, candle(T)], 60, start_ts=T - 10_000) == T - 60
+    assert next_cursor([malformed], 60, start_ts=T - 10_000) is None
+
+
+def test_in_window_drops_rows_older_than_the_requested_start():
+    rows = [(1861, 60, T - 60, 1.0, 1.2, 0.9, 1.1, 5.0), (1861, 60, T, 1.0, 1.2, 0.9, 1.1, 5.0)]
+    kept = in_window(rows, start_ts=T)
+    assert [r[2] for r in kept] == [T]

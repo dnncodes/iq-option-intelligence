@@ -18,8 +18,10 @@ import argparse
 import asyncio
 import json
 import logging
+import math
 import sqlite3
 import time
+from contextlib import aclosing
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -41,15 +43,36 @@ class Page:
     rejected: int = 0
 
 
+def candle_ts(c: object) -> int | None:
+    """Open time of a raw candle in epoch seconds, or None if it has no usable 'from'."""
+    try:
+        ts = c["from"]  # type: ignore[index]
+        if isinstance(ts, bool):
+            return None
+        value = float(ts)
+    except (KeyError, TypeError, ValueError, IndexError):
+        return None
+    if not math.isfinite(value):
+        return None
+    return int(value)
+
+
+def _finite(*values: float | None) -> bool:
+    return all(v is None or math.isfinite(v) for v in values)
+
+
 def parse_history_candles(candles: list[dict], active_id: int, size: int) -> Page:
     """Validate raw candles and return insertable rows. Invalid candles are counted, not stored."""
     page = Page()
     for c in candles:
+        ts = candle_ts(c)
         try:
-            ts = int(c["from"])
             o, h, lo, cl = float(c["open"]), float(c["max"]), float(c["min"]), float(c["close"])
             vol = float(c["volume"]) if c.get("volume") is not None else None
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, AttributeError):
+            page.rejected += 1
+            continue
+        if ts is None or not _finite(o, h, lo, cl, vol):
             page.rejected += 1
             continue
         if not (0 < lo <= min(o, cl) and max(o, cl) <= h):
@@ -60,6 +83,29 @@ def parse_history_candles(candles: list[dict], active_id: int, size: int) -> Pag
             continue
         page.rows.append((active_id, size, ts, o, h, lo, cl, vol))
     return page
+
+
+def in_window(rows: list[tuple], start_ts: int) -> list[tuple]:
+    """Rows whose open time is at or after the requested start.
+
+    The last page can reach past the start, so its older rows are dropped here.
+    """
+    return [r for r in rows if r[2] >= start_ts]
+
+
+def next_cursor(candles: list[object], size: int, start_ts: int) -> int | None:
+    """Where the next page must end, or None when paging is finished.
+
+    Malformed candles are ignored here; parse_history_candles counts them. If no candle has a
+    usable open time there is nothing to walk from, so paging stops.
+    """
+    stamps = [t for t in (candle_ts(c) for c in candles) if t is not None]
+    if not stamps:
+        return None
+    oldest = min(stamps)
+    if oldest <= start_ts:
+        return None
+    return oldest - size
 
 
 def store_rows(conn: sqlite3.Connection, rows: list[tuple]) -> int:
@@ -92,10 +138,10 @@ async def fetch_pages(endpoint: str, ssid: str, active_id: int, size: int,
             if not candles:
                 return
             yield candles
-            oldest = min(int(c["from"]) for c in candles)
-            if oldest <= start_ts:
+            following = next_cursor(candles, size, start_ts)
+            if following is None:
                 return
-            to = oldest - size
+            to = following
     finally:
         await ws.close()
 
@@ -121,21 +167,37 @@ async def backfill(database_url: str, endpoint: str, ssid: str, active_id: int,
     conn = sqlite3.connect(str(path), isolation_level=None)
     try:
         apply_migrations(conn)
-        totals = {"pages": 0, "fetched": 0, "rejected": 0, "inserted": 0}
-        conn.execute("BEGIN")
-        async for candles in fetch_pages(endpoint, ssid, active_id, size, start_ts, end_ts):
-            page = parse_history_candles(candles, active_id, size)
-            totals["pages"] += 1
-            totals["fetched"] += len(candles)
-            totals["rejected"] += page.rejected
-            totals["inserted"] += store_rows(conn, page.rows)
+        totals = {"pages": 0, "fetched": 0, "rejected": 0, "outside_window": 0, "inserted": 0}
+        # The provider is queried with no transaction open, so the write lock is held only while
+        # one page is stored. The recorder can keep writing during a long backfill.
+        async with aclosing(
+            fetch_pages(endpoint, ssid, active_id, size, start_ts, end_ts)
+        ) as pages:
+            async for candles in pages:
+                page = parse_history_candles(candles, active_id, size)
+                rows = in_window(page.rows, start_ts)
+                totals["pages"] += 1
+                totals["fetched"] += len(candles)
+                totals["rejected"] += page.rejected
+                totals["outside_window"] += len(page.rows) - len(rows)
+                totals["inserted"] += _store_page(conn, rows)
+    finally:
+        conn.close()
+    return totals
+
+
+def _store_page(conn: sqlite3.Connection, rows: list[tuple]) -> int:
+    """Store one page in its own short write transaction. Pages already stored are kept."""
+    if not rows:
+        return 0
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        inserted = store_rows(conn, rows)
         conn.execute("COMMIT")
     except BaseException:
         conn.execute("ROLLBACK")
         raise
-    finally:
-        conn.close()
-    return totals
+    return inserted
 
 
 def main(argv: list[str] | None = None) -> int:
