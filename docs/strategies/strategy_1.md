@@ -44,6 +44,24 @@ Implemented in `backend/app/strategies/strategy_1.py`.
 - `backend/tests/test_strategy_1_reference.py` compares the production crossover with a naive reference written from the definitions. It agrees on about 8,000 prefixes of random walks and on a structured series.
 - Replay on the 7,424 stored EUR/USD one-minute candles in two contiguous runs (301 and 7,199 candles, split by the weekend closure): 1,128 BUY windows, 1,128 SELL windows, 5,168 NEUTRAL. A crossover therefore occurs in about 30% of windows, roughly one every three minutes. This is a frequency measure only. It is not a win rate, and no probability is derived from it.
 
+## Short-expiry evaluation (2026-12-18)
+
+Module: `backend/app/evaluation/minute_replay.py`. Labelling is documented there: entry at the open of the next one-minute candle, exit at the close of the candle N minutes later, equal prices are ties, missing candles are unresolved. Broker expiry rules are not verified, so these numbers are not quotable as trading results.
+
+On the 7,500 stored EUR/USD one-minute candles, with the time split (train first half, test second half, embargo of one expiry):
+
+| Expiry | Train decided | Train win rate (95% CI) | Test decided | Test win rate (95% CI) |
+|---|---|---|---|---|
+| 2 min | 668 | 0.47 (0.435–0.511) | 1,529 | 0.50 (0.481–0.531) |
+| 3 min | 676 | 0.46 (0.427–0.502) | 1,536 | 0.49 (0.469–0.519) |
+| 5 min | 674 | 0.47 (0.434–0.510) | 1,541 | 0.51 (0.488–0.538) |
+
+- The source parameters show no edge above 50% on either period. Every interval includes 0.5.
+- The grid search (`optimise_minutes`, 27 candidates, scored on training at 3 minutes with the 95% lower bound) chose fast 1, slow 55, signal 8. Its test result is 618 wins from 1,236 decided, a win rate of 0.50 (CI 0.472–0.528). The selection does not produce an edge on unseen data.
+- A breakeven rate needs the payout ratio, which is not verified. No conclusion about profitability is drawn.
+
+Conclusion: Strategy 1 is complete as a signal and as a measurement, and it shows no demonstrated short-expiry edge on the data available. A decision on profitability needs verified payout and expiry rules and more data.
+
 ## Open items
 
 - Check that the live candle feed supplies completed candles in order. The template ignores any candle still forming.
