@@ -40,7 +40,7 @@ def reference_direction(closes: list[float]) -> Direction:
 
 
 def test_reference_agrees_with_production_on_random_walks():
-    rng = random.Random(20261218)
+    rng = random.Random(20261218)  # noqa: S311 - seeded test data, not a security use
     compared = 0
     for _ in range(40):
         price = 1.07
