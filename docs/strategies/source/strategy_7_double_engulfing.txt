@@ -1,8 +1,7 @@
 -- Strategy 7 (slot strategy_7): "Double Engulfing"
 -- Source: owner paste, 2026-12-18. Cleaned: the expired signed icon URL was removed
 -- (it is not logic). Everything else is verbatim.
--- REVIEW: docs/strategies/strategy_7.md describes a different script ("SCRIPT GAP TRADER").
--- Confirm which script slot 7 should hold before implementing.
+-- Slot 7 is this script, per the owner. docs/strategies/strategy_7.md reviews it.
 
 instrument {
     name = 'Double Engulfing',

@@ -32,7 +32,7 @@ STRATEGY_NAMES = {
     "strategy_4": "Setup CIRCULO Pro",
     "strategy_5": "Trader Price 2024",
     "strategy_6": "IQSignal",
-    "strategy_7": "SCRIPT GAP TRADER",
+    "strategy_7": "Double Engulfing",
 }
 FEED_STALE_SECONDS = 60
 MIN_DECIDED_FOR_PROBABILITY = 200
