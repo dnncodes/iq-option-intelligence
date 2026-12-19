@@ -19,6 +19,9 @@ MaSlow_average = input(2,"Ma Slow average", input.string_selection,averages.titl
 MaSlow_title = input(1,"Ma Slow title", input.string_selection,inputs.titles)
 
 Signal_period = input(6,"Signal period",input.integer,1,1000,1)
+-- REVIEW FIX: the signal average is now chosen explicitly. Default 2 matches the other
+-- average inputs in this source; confirm the intended average with the owner.
+Signal_average = input(2,"Signal average", input.string_selection,averages.titles)
 
 MaTrend_period = input(200,"Ma Trend period",input.integer,1,1000,5)
 MaTrend_average = input(2,"Ma Trend average", input.string_selection,averages.titles)
@@ -130,8 +133,7 @@ local titleFast = inputs[MaFast_title]
 local avgSlow = averages[MaSlow_average]
 local titleSlow = inputs[MaSlow_title]
 
--- REVIEW: indexes the averages list with the signal period (6), not with an average choice.
-local avgSignal = averages[Signal_period]
+local avgSignal = averages[Signal_average]
 
 local avgTrend = averages[MaTrend_average]
 local titleTrend = inputs[MaTrend_title]

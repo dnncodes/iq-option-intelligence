@@ -63,7 +63,14 @@ TB    = ((close < close[1]) and (close < EMAA) and (EMAA < EMAA[1]))
 ENC   = ((EMAC[1] < EMAD[1]) and (EMAC > EMAD))
 ENV   = ((EMAC[1] > EMAD[1]) and (EMAC < EMAD))
 
--- REVIEW: upline_color and lowline_color are used below but never declared in this source.
+input_group {
+    "Niveis",
+    upline_color = input { default = "red", type = input.color },
+    lowline_color = input { default = "green", type = input.color }
+}
+-- REVIEW FIX: upline_color and lowline_color were used but never declared. The defaults
+-- "red" and "green" are a choice made in the fix, not from the source; confirm with the owner.
+
 sec = security (current_ticker_id, "1m")
 if sec then
 

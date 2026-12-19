@@ -32,7 +32,15 @@ Reference files (not strategy slots):
 
 Everything else is kept as written, including Portuguese comments and commented-out code.
 
-## Review notes (not fixed here)
+## Review notes
+
+Fixed on branch `strategies/source-cleaned` after the first `/code-review` run (choices to confirm
+are marked in each file):
+- Strategy 4: `upline_color` and `lowline_color` are now declared (defaults `red` and `green`, a choice).
+- Strategy 2: the signal average is now an explicit input, `Signal_average`, default `2` (a choice).
+- Zigzag reference: `reverse_range` no longer divides by 100 twice.
+
+Still open:
 
 - **Duplicate conditions (strategy_1, ref_trader_price_1):** `buyCondition` and `sellCondition` are each assigned twice. In `strategy_1_everton_script.txt` the first assignment is commented out with a note. In `ref_trader_price_1_ma_cross.txt` both lines are kept as in the source. Either way, only the second assignment takes effect.
 - **Signal-average index (strategy_2):** `averages[Signal_period]` indexes with the period, not an average choice.
