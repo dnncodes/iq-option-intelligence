@@ -16,3 +16,7 @@ Status: **not implemented.** The rule is clear, but it has an unreviewed conditi
 
 ## Short-expiry note
 Single-bar patterns are the closest match to short expiries in this set. Their accuracy must be measured per expiry before any claim is made.
+
+## Implementation status (2026-12-19)
+
+Implemented as pure family functions in `backend/app/strategies/strategy_6.py`, one direction per family per bar, not registered for scoring. Families and open points are in the audit (`docs/audit/audit-2026-12-19.md`). Per-family test-period counts are reported only at or above `QUALITY.min_decided` decided trades.

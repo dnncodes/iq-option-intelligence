@@ -19,6 +19,7 @@ from typing import Any
 
 from app.config import sqlite_path
 from app.contracts.models import TIMEFRAME_SECONDS, Candle, Direction, StrategyResult
+from app.evaluation.defaults import QUALITY
 from app.evaluation.replay import history_summary
 from app.evaluation.stats import Summary
 from app.market.candles import SecondBar, SecondBarStore, aggregate
@@ -32,10 +33,10 @@ STRATEGY_NAMES = {
     "strategy_4": "Setup CIRCULO Pro",
     "strategy_5": "Trader Price 2024",
     "strategy_6": "IQSignal",
-    "strategy_7": "SCRIPT GAP TRADER",
+    "strategy_7": "Double Engulfing",
 }
 FEED_STALE_SECONDS = 60
-MIN_DECIDED_FOR_PROBABILITY = 200
+MIN_DECIDED_FOR_PROBABILITY = QUALITY.min_decided
 # Candles a Strategy 1 decision needs: slow average plus signal smoothing, plus margin.
 STRATEGY_1_WINDOW = 34 + 5 + 2
 

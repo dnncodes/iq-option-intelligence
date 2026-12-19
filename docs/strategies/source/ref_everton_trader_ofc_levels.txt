@@ -1,0 +1,37 @@
+-- Reference (not a strategy slot): @EvertonTraderOfc wrapper with a 15-minute high/low levels method.
+-- Source: owner paste, 2026-12-18. Cleaned: credential-like, separator and repeated lines removed.
+-- REVIEW: the menu offers "@EvertonScript", but the methods table only holds m15, which plots the
+-- 15-minute candle high and low as levels. It produces no BUY or SELL signal.
+
+instrument { name = "@EvertonTraderOfc", icon="indicators:ADX", overlay = true }
+method_id = input (1, "Type", input.string_selection, { "@EvertonScript" })
+
+input_group {
+    "Maxima",
+    level_1_color = input { default = "red", type = input.color },
+    level_1_width = input { default = 2, type = input.line_width }
+}
+
+input_group {
+    "Minima",
+    level_2_color = input { default = "green", type = input.color },
+    level_2_width = input { default = 2, type = input.line_width }
+}
+
+local function m15(candle)
+    c1 = candle.high
+    c2 = candle.low
+end
+
+local methods = { m15 }
+
+local resolution = "15m"
+
+sec = security (current_ticker_id, resolution)
+
+if sec then
+   local method = methods [method_id]
+   method (sec)
+   plot (c1, "C1",   level_1_color, level_1_width, 0, style.levels, na_mode.continue)
+   plot (c2, "C2",   level_2_color, level_2_width, 0, style.levels, na_mode.continue)
+end

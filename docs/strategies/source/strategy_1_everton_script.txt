@@ -1,0 +1,75 @@
+-- Strategy 1: @EvertonScript (moving-average crossover on MA difference)
+-- Source: owner paste, 2026-12-18. Cleaned: credential-like and separator lines removed.
+-- Maps to docs/strategies/strategy_1.md and the registry slot strategy_1.
+
+instrument {
+    name = '@EvertonScript',
+    short_name = 'super',
+    icon = 'indicators:BB',
+    overlay = true
+}
+
+MaFast_period = input(1,"Ma Fast period",input.integer,1,1000,1)
+MaValue = input(5,"Ma Value", input.string_selection,inputs.titles)
+
+MaSlow_period = input(34,"Ma Slow period",input.integer,1,1000,1)
+
+Signal_period = input(5,"Signal period",input.integer,1,1000,1)
+
+input_group {
+    "Compra",
+    colorBuy = input { default = "green", type = input.color },
+    visibleBuy = input { default = true, type = input.plot_visibility }
+}
+
+input_group {
+    "Venda",
+    colorSell = input { default = "red", type = input.color },
+    visibleSell = input { default = true, type = input.plot_visibility }
+}
+
+local titleValue = inputs[MaValue]
+
+-- mdia mvel linear rapida
+smaFast = sma(titleValue, MaFast_period)
+
+-- mdia mvel linear devagar
+smaSlow = sma(titleValue, MaSlow_period)
+
+-- calculo diferencial - serie
+buffer1 = smaFast - smaSlow
+
+-- calculo da mdia mvel ponderada - serie
+buffer2 = wma(buffer1, Signal_period)
+
+-- REVIEW: the next line overwrites this one in the source, so only the second is effective.
+-- buyCondition = conditional(buffer1 > buffer2 and buffer1[1] < buffer2[1] and not (buffer1 < buffer2 and buffer1[1] > buffer2[1]))
+buyCondition = conditional(buffer1 > buffer2 and buffer1[1] < buffer2[1])
+
+-- REVIEW: the next line overwrites this one in the source, so only the second is effective.
+-- sellCondition = conditional(buffer1 < buffer2 and buffer1[1] > buffer2[1] and not (buffer1 > buffer2 and buffer1[1] < buffer2[1]))
+sellCondition = conditional(buffer1 < buffer2 and buffer1[1] > buffer2[1])
+
+plot_shape(
+    (buyCondition),
+    "ENTRAR",
+    shape_style.triangleup,
+    shape_size.huge,
+    colorBuy,
+    shape_location.belowbar,
+    -1,
+    "EvertonScript",
+    "white"
+)
+
+plot_shape(
+    (sellCondition),
+    "ENTRAR",
+    shape_style.triangledown,
+    shape_size.huge,
+    colorSell,
+    shape_location.abovebar,
+    -1,
+    "EvertonScript",
+    "white"
+)
