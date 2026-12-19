@@ -16,14 +16,15 @@ import sqlite3
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from app.evaluation.defaults import QUALITY
 from app.evaluation.replay import Params, Report, prepare, run_prepared
 from app.evaluation.stats import Summary
 
 GRID_FAST = (1, 2, 3)
 GRID_SLOW = (21, 34, 55)
 GRID_SIGNAL = (3, 5, 8)
-SCORE_EXPIRY = 180
-MIN_DECIDED = 200
+SCORE_EXPIRY = QUALITY.score_expiry_seconds
+MIN_DECIDED = QUALITY.min_decided
 
 
 def candidates() -> list[Params]:

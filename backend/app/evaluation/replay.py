@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.contracts.models import TIMEFRAME_SECONDS, Candle, Direction
+from app.evaluation.defaults import QUALITY
 from app.evaluation.outcomes import Labelled, Signal, label
 from app.evaluation.stats import Summary, summarise
 from app.market.candles import SecondBar, SecondBarStore, aggregate
@@ -30,7 +31,7 @@ from app.strategies.strategy_1 import (
     crossover_direction,
 )
 
-EXPIRIES = (120, 180, 300)
+EXPIRIES = QUALITY.expiries_seconds
 TIMEFRAME = "M1"
 SPAN = TIMEFRAME_SECONDS[TIMEFRAME]
 
