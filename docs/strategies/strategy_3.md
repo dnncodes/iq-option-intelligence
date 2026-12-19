@@ -17,3 +17,7 @@ Status: **not implemented.** Entry logic is clear, but the rule has an unresolve
 
 ## Short-expiry note
 The source has no expiry. Its signals are bar-close events, so 2–5 minute expiries would need the close-to-expiry measurement described in the storage plan.
+
+## Implementation status (2026-12-19)
+
+Implemented as pure family functions in `backend/app/strategies/strategy_3.py`, one direction per family per bar, not registered for scoring. Families and open points are in the audit (`docs/audit/audit-2026-12-19.md`). Per-family test-period counts are reported only at or above `QUALITY.min_decided` decided trades.

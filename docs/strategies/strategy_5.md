@@ -19,3 +19,9 @@ Status: **not implemented.** The script gives count markers and levels, not a di
 
 ## Short-expiry note
 Count-based signals are slow (nine bars minimum). They are a poor fit for 2–5 minute expiries unless the timeframe is short.
+
+## Implementation status (2026-12-19)
+
+Implemented as pure family functions in `backend/app/strategies/strategy_5.py`, one direction per family per bar, not registered for scoring. Families and open points are in the audit (`docs/audit/audit-2026-12-19.md`). Per-family test-period counts are reported only at or above `QUALITY.min_decided` decided trades.
+
+Only setup events are produced (`td_setup_sell` at count 9 of close below close[4] is the mirror). No BUY or SELL direction is produced because the source does not state one. The first count starts at bar 4 (reading of TDU[1] + 1), to be confirmed by the owner.

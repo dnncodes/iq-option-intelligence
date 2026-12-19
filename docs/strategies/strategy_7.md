@@ -47,3 +47,9 @@ measured in the same way as Strategy 1, using closed candles and the replay rule
 2. Confirm the averages and price sources (the index lists were not supplied).
 3. Confirm how the platform returns `security()` bars at offsets 1 and 2 (closed or forming).
 4. Confirm whether Engulfing (Call/Put) is kept as a separate signal or merged with strategy 2's.
+
+## Implementation status (2026-12-19)
+
+Implemented as pure family functions in `backend/app/strategies/strategy_7.py`, one direction per family per bar, not registered for scoring. Families and open points are in the audit (`docs/audit/audit-2026-12-19.md`). Per-family test-period counts are reported only at or above `QUALITY.min_decided` decided trades.
+
+Only the double-engulfing family is implemented. The engulfing family stays BLOCKED until its averages are supplied. The filter uses complete 5-minute buckets built from one-minute candles; a bucket with a missing minute is never used.

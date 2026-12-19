@@ -19,3 +19,7 @@ Status: **not implemented.** The script references variables that are never defi
 
 ## Short-expiry note
 The 1-minute guard and the 10-bar channel suit short expiries, but the source gives no expiry rule. It needs the same measurement as the other strategies.
+
+## Implementation status (2026-12-19)
+
+Implemented as pure family functions in `backend/app/strategies/strategy_4.py`, one direction per family per bar, not registered for scoring. Families and open points are in the audit (`docs/audit/audit-2026-12-19.md`). Per-family test-period counts are reported only at or above `QUALITY.min_decided` decided trades.

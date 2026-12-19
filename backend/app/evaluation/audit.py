@@ -21,11 +21,12 @@ from __future__ import annotations
 import argparse
 import csv
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
 from app.evaluation.defaults import QUALITY
+from app.evaluation.family_replay import MODULES, family_report
 from app.evaluation.minute_replay import load_candles, prepare, split_summaries
 from app.evaluation.replay import SOURCE_PARAMS
 from app.strategies.strategy_1 import MIN_CANDLES
@@ -35,17 +36,9 @@ STRATEGY_IDS = tuple(f"strategy_{i}" for i in range(1, 8))
 BLOCKED_REASON = {
     "strategy_2": "averages list not supplied (docs/strategies/strategy_2.md); "
                   "families not registered",
-    "strategy_3": "not implemented; combination of the two signal sources and same-bar rule "
-                  "undecided (docs/strategies/strategy_3.md)",
-    "strategy_4": "not implemented; undefined colour inputs and unused computations "
-                  "(docs/strategies/strategy_4.md)",
-    "strategy_5": "not implemented; trade direction after count 9 undefined "
-                  "(docs/strategies/strategy_5.md)",
-    "strategy_6": "not implemented; duplicate of engulfing rule in strategy 4, shared shape "
-                  "(docs/strategies/strategy_6.md)",
-    "strategy_7": "not implemented; averages and price sources not supplied "
-                  "(docs/strategies/strategy_7.md)",
 }
+
+FAMILY_STRATEGIES = ("strategy_3", "strategy_4", "strategy_5", "strategy_6", "strategy_7")
 
 
 @dataclass
@@ -59,6 +52,7 @@ class SymbolRow:
     candles: int
     strategy_1: str
     strategy_1_detail: str
+    families: dict[str, tuple[str, str]] = field(default_factory=dict)
 
 
 def scan_status(frames: int, distinct_closes: int) -> str:
@@ -95,6 +89,37 @@ def strategy_1_cell(conn: sqlite3.Connection, instrument_id: int) -> tuple[str, 
     return "RUN", "; ".join(parts), len(candles)
 
 
+def family_cell(conn: sqlite3.Connection, instrument_id: int, strategy: str) -> tuple[str, str]:
+    """Status and detail for one strategy's families on one symbol (test-period counts only)."""
+    candles = load_candles(conn, instrument_id)
+    if not candles:
+        return "UNAVAILABLE", "no stored one-minute candles"
+    module = MODULES[strategy]
+    if len(candles) < module.MIN_BARS:
+        return "INSUFFICIENT", f"{len(candles)} candles, need {module.MIN_BARS}"
+    reports = family_report(candles, strategy)
+    parts = []
+    score = QUALITY.score_expiry_seconds // 60
+    for family in module.FAMILIES:
+        r = reports[family]
+        if family_is_event_only(strategy, family):
+            parts.append(f"{family}: events={r.fired} (no direction, not labelled)")
+            continue
+        s3 = r.summaries[score]
+        if s3.decided < QUALITY.min_decided:
+            parts.append(f"{family}: signals={r.signals} test decided={s3.decided} "
+                         f"(below {QUALITY.min_decided}, no rate)")
+            continue
+        lo, hi = s3.interval() or (0.0, 1.0)
+        parts.append(f"{family}: signals={r.signals} {score}m test decided={s3.decided} "
+                     f"wins={s3.wins} rate={s3.wins / s3.decided:.3f} CI=[{lo:.3f},{hi:.3f}]")
+    return "RUN", "; ".join(parts)
+
+
+def family_is_event_only(strategy: str, family: str) -> bool:  # noqa: ARG001 - all families of 5
+    return strategy == "strategy_5"
+
+
 def build_rows(conn: sqlite3.Connection) -> list[SymbolRow]:
     scans = latest_scans(conn)
     rows: list[SymbolRow] = []
@@ -104,22 +129,26 @@ def build_rows(conn: sqlite3.Connection) -> list[SymbolRow]:
     ):
         frames, distinct = scans.get(int(iid), (0, 0))
         status, detail, count = strategy_1_cell(conn, int(iid))
+        families = {st: family_cell(conn, int(iid), st) for st in FAMILY_STRATEGIES}
         rows.append(SymbolRow(int(iid), str(name), str(section), bool(suspended),
-                              scan_status(frames, distinct), frames, count, status, detail))
+                              scan_status(frames, distinct), frames, count, status, detail,
+                              families))
     return rows
 
 
 def write_matrix(rows: list[SymbolRow], path: Path) -> None:
     header = ["instrument_id", "catalogue_name", "section", "suspended", "scan", "frames",
               "candles", "strategy_1", "strategy_1_detail",
-              *[f"{s}" for s in STRATEGY_IDS[1:]]]
+              "strategy_2", *FAMILY_STRATEGIES, *[f"{s}_detail" for s in FAMILY_STRATEGIES]]
     with path.open("w", newline="", encoding="utf-8") as fh:
         writer = csv.writer(fh)
         writer.writerow(header)
         for r in rows:
             writer.writerow([r.instrument_id, r.name, r.section, int(r.suspended), r.scan,
                              r.frames, r.candles, r.strategy_1, r.strategy_1_detail,
-                             *["BLOCKED"] * (len(STRATEGY_IDS) - 1)])
+                             "BLOCKED",
+                             *[r.families[st][0] for st in FAMILY_STRATEGIES],
+                             *[r.families[st][1] for st in FAMILY_STRATEGIES]])
 
 
 def write_summary(rows: list[SymbolRow], path: Path, run_date: date) -> None:
@@ -147,12 +176,20 @@ def write_summary(rows: list[SymbolRow], path: Path, run_date: date) -> None:
         f"| INSUFFICIENT | {count(lambda r: r.strategy_1 == 'INSUFFICIENT')} |",
         f"| UNAVAILABLE | {count(lambda r: r.strategy_1 == 'UNAVAILABLE')} |",
         "",
-        "## Strategies 2-7",
-        "",
-        "Every symbol is BLOCKED for these strategies. Reasons:",
+        "## Strategies 3-7 (families, test period)",
         "",
     ]
-    lines += [f"- **{s}**: {BLOCKED_REASON[s]}" for s in STRATEGY_IDS[1:]]
+    for st in FAMILY_STRATEGIES:
+        counts = {k: sum(1 for r in rows if r.families[st][0] == k)
+                  for k in ("RUN", "INSUFFICIENT", "UNAVAILABLE")}
+        lines.append(f"- **{st}**: RUN {counts['RUN']}, INSUFFICIENT {counts['INSUFFICIENT']}, "
+                     f"UNAVAILABLE {counts['UNAVAILABLE']}")
+    lines += [
+        "",
+        "## Strategy 2",
+        "",
+        f"BLOCKED for all symbols: {BLOCKED_REASON['strategy_2']}.",
+    ]
     lines += [
         "",
         "## Not verified",
