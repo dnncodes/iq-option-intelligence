@@ -44,7 +44,7 @@ Each family plots an arrow. "Call" maps to BUY and "Put" maps to SELL.
 
 ## Decisions needed before implementation
 
-1. **Averages and inputs.** What do the averages list (index 2) and the price list (index 1) mean, for example SMA, EMA, close, open? The same question applied to Strategy 1.
+1. **Averages and inputs.** Owner decision: use the source defaults. Periods are 2, 8, 6 and 200 (fast, slow, signal, trend). Every average selection is index 2. The name behind index 2 is still unknown because `averages.titles` was not supplied, so the moving averages cannot be computed yet. Pending: the `averages.titles` and `inputs.titles` lists from the IQ Option script, or the owner naming the average at index 2. The defaults are recorded in `SOURCE_DEFAULTS` in `backend/app/strategies/strategy_2.py`.
 2. **Signal average.** Should the signal line use the same average as the fast MA, or another one? The source's index is clearly wrong.
 3. **Which families count?** Only the histogram cross, as the default setting suggests? Or all families, with conflicts handled a particular way?
 4. **Conflicts.** When families disagree on the same bar, should the result be NEUTRAL?

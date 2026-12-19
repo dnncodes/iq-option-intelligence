@@ -28,6 +28,30 @@ FAMILIES = (
 
 
 @dataclass(frozen=True)
+class SourceDefaults:
+    """The source's default input values, as written in its input() calls.
+
+    The average selections are 1-based indices into the source's `averages.titles` list, which was
+    not supplied. Index 2 is kept as the default, but its name is unknown, so these values alone
+    cannot produce a moving average.
+    """
+
+    fast_period: int = 2
+    slow_period: int = 8
+    signal_period: int = 6
+    trend_period: int = 200
+    fast_average_index: int = 2
+    slow_average_index: int = 2
+    signal_average_index: int = 2  # the source wrongly reads Signal_period here; see review fix
+    trend_average_index: int = 2
+    filter_timeframe: str = "5m"  # filter_source[8] in the source's 1-based list
+    check_timeframe: str = "1m"  # candle_time[6] in the source's 1-based list
+
+
+SOURCE_DEFAULTS = SourceDefaults()
+
+
+@dataclass(frozen=True)
 class Bar:
     open: float
     close: float

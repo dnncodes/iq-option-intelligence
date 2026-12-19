@@ -109,3 +109,25 @@ def test_too_few_bars_gives_neutral_for_every_family():
     bars = [FLAT] * (MIN_BARS - 1)
     result = family_directions(bars, indicators(MIN_BARS - 1), [])
     assert set(result.values()) == {Direction.NEUTRAL}
+
+
+def test_source_defaults_match_the_input_calls_in_the_source_file():
+    """Drift guard: the defaults must equal the values in the source's input() calls."""
+    from pathlib import Path
+
+    from app.strategies.strategy_2 import SOURCE_DEFAULTS
+
+    src = (Path(__file__).resolve().parents[2] / "docs/strategies/source/"
+           "strategy_2_assaltando_a_iq1.txt").read_text(encoding="utf-8")
+    d = SOURCE_DEFAULTS
+    assert f'MaFast_period = input({d.fast_period},"Ma Fast period"' in src
+    assert f'MaSlow_period = input({d.slow_period},"Ma Slow period"' in src
+    assert f'Signal_period = input({d.signal_period},"Signal period"' in src
+    assert f'MaTrend_period = input({d.trend_period},"Ma Trend period"' in src
+    assert f'MaFast_average = input({d.fast_average_index},"Ma Fast average"' in src
+    assert f'MaSlow_average = input({d.slow_average_index},"Ma Slow average"' in src
+    assert f'MaTrend_average = input({d.trend_average_index},"Ma Trend average"' in src
+    assert "filter_pa_index = input(8," in src  # filter_source[8] == "5m"
+    assert d.filter_timeframe == "5m"
+    assert "candle_time_res = input(6," in src  # candle_time[6] == "1m"
+    assert d.check_timeframe == "1m"
