@@ -102,6 +102,15 @@ server requires a reply to `timeSync`. Those need further probes before the adap
 The notes describe analytics endpoints (`event.iqoption.com`, telemetry, version check) and say
 trading data is on a WebSocket, without showing any frames. They cannot supply the request format.
 
+### Historical candles (verified 2026-12-18, owner-approved read-only probe)
+
+- Request: `{"name":"sendMessage","request_id":...,"local_time":...,"msg":{"name":"get-candles","version":"2.0","body":{"active_id":1861,"size":60,"to":<epoch>,"count":500}}}`
+- Reply: `{"name":"candles","request_id":...,"msg":{"candles":[...]}}`, candle keys `at, close, from, id, max, min, open, to, volume`.
+- Version 2.0 answers. Versions 1.0 and the name `candles-history` got no candle reply.
+- Limits observed: 500 candles per request; history reached at least 7 days back.
+- Backfill (`python -m app.market.backfill --active 1861 --size 60 --days 7`): 7,500 candles, 15 pages, 0 rejected, 0 duplicates, one gap of 2,882 minutes that is the weekend closure (Fri 21:59 to Sun 22:01 UTC). Stored in `candles_history` with `source = get-candles/v2`.
+- Not verified: whether `at` is in nanoseconds, retention beyond 7 days, and history for other active ids.
+
 ## Decision
 
 No connection is made to IQ Option until the owner confirms in writing that automated access is
