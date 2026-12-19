@@ -1,0 +1,56 @@
+-- Reference (not a strategy slot): "1- Trader Price" moving-average difference cross.
+-- Source: owner paste, 2026-12-18. Cleaned: separator lines removed, otherwise verbatim.
+-- REVIEW: same logic as strategy_1_everton_script.txt with different colours and labels.
+-- It is a duplicate for review purposes, not a new strategy. The overwritten buyCondition and
+-- sellCondition lines are kept as in the source; only the second of each pair takes effect.
+
+instrument {
+    name = '1- Trader Price',
+    icon = 'https://cdn-icons-png.flaticon.com/512/5931/5931549.png',
+    overlay = true
+}
+MaFast_period = input(1, "Ma Fast period", input.integer, 1, 1000, 1)
+MaValue = input(5, "Ma Value", input.string_selection, inputs.titles)
+MaSlow_period = input(34, "Ma Slow period", input.integer, 1, 1000, 1)
+Signal_period = input(5, "Signal period", input.integer, 1, 1000, 1)
+input_group {
+    "Compra",
+    colorBuy = input { default = "rgba(0, 131, 245, 0.84)", type = input.color },
+    visibleBuy = input { default = true, type = input.plot_visibility }
+}
+input_group {
+    "Venda",
+    colorSell = input { default = "rgba(0, 131, 245, 0.84)", type = input.color },
+    visibleSell = input { default = true, type = input.plot_visibility }
+}
+local titleValue = inputs[MaValue]
+smaFast = sma(titleValue, MaFast_period)
+smaSlow = sma(titleValue, MaSlow_period)
+buffer1 = smaFast - smaSlow
+buffer2 = wma(buffer1, Signal_period)
+buyCondition = conditional(buffer1 > buffer2 and buffer1[1] < buffer2[1] and not (buffer1 < buffer2 and buffer1[1] > buffer2[1]))
+buyCondition = conditional(buffer1 > buffer2 and buffer1[1] < buffer2[1])
+sellCondition = conditional(buffer1 < buffer2 and buffer1[1] > buffer2[1] and not (buffer1 > buffer2 and buffer1[1] < buffer2[1]))
+sellCondition = conditional(buffer1 < buffer2 and buffer1[1] > buffer2[1])
+plot_shape(
+    (buyCondition),
+    "Proxima!",
+    shape_style.triangleup,
+    shape_size.huge,
+    colorBuy,
+    shape_location.belowbar,
+    -1,
+    "Proxima!",
+    "white"
+)
+plot_shape(
+    (sellCondition),
+    "Proxima!",
+    shape_style.triangledown,
+    shape_size.huge,
+    colorSell,
+    shape_location.abovebar,
+    -1,
+    "Proxima!",
+    "white"
+)
