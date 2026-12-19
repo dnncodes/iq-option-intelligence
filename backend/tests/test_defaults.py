@@ -3,8 +3,7 @@
 from pathlib import Path
 
 from app.evaluation import defaults as d
-from app.evaluation import optimise, replay
-from app.evaluation.stats import Z_95
+from app.evaluation import minute_replay, optimise, replay
 
 SOURCES = Path(__file__).resolve().parents[2] / "docs/strategies/source"
 
@@ -14,10 +13,8 @@ def test_quality_defaults_match_the_values_the_code_already_used():
     assert q.expiries_seconds == (120, 180, 300)
     assert q.score_expiry_seconds == 180
     assert q.min_decided == 200
-    assert q.confidence_z == Z_95
     assert q.train_fraction == 0.5
     assert q.embargo_seconds == 360
-    assert q.require_contiguous_candles is True
 
 
 def test_every_consumer_reads_the_single_source_of_truth():
@@ -25,6 +22,9 @@ def test_every_consumer_reads_the_single_source_of_truth():
     assert replay.EXPIRIES == q.expiries_seconds
     assert optimise.SCORE_EXPIRY == q.score_expiry_seconds
     assert optimise.MIN_DECIDED == q.min_decided
+    assert minute_replay.SCORE_MINUTES == q.score_expiry_seconds // 60
+    assert replay.run_prepared.__defaults__[0] == q.train_fraction
+    assert minute_replay.split_summaries.__defaults__[-1] == q.train_fraction
 
 
 def test_score_expiry_is_one_of_the_tested_expiries():

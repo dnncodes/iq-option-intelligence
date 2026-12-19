@@ -11,11 +11,11 @@ These defaults govern how every strategy's signals are labelled, scored and gate
 | Expiries tested | 2, 3, 5 minutes (120, 180, 300 s) | Short-trade horizons. Same set as before, now in one place. |
 | Score expiry (parameter search, headline) | 3 minutes (180 s) | Unchanged from the existing search. The data show no edge at 2, 3 or 5 minutes, so this is a convention, not a finding. |
 | Minimum decided trades | 200 | Below this a rate is reported as insufficient, never as a number. Matches the dashboard. |
-| Confidence interval | Wilson, 95% (z = 1.96) | Lower bound is used for selection. |
-| Train / test split | 50% / 50%, by time | Test period is read once, after the choice. |
-| Embargo | 6 minutes (longest expiry + 1 candle) | No test trade is open across the split. |
-| Contiguous candles | Required | A gap blocks the decision. Gaps are never filled. |
-| Broker payout ratio | **None** | Not verified (`docs/provider-verification.md`). Breakeven cannot be computed, so none is quoted. |
+| Train / test split | 50% / 50%, by time (`QUALITY.train_fraction`, read by both replays) | Test period is read once, after the choice. |
+| Embargo | 6 minutes (`QUALITY.embargo_seconds`, read by both replays) | No test trade is open across the split. |
+| Broker payout ratio | **None** | Not verified (`docs/provider-verification.md`). Breakeven cannot be computed, so none is quoted. Not read by any code yet. |
+
+Fixed in code, not settings: the Wilson interval at 95% (z = 1.96, `app/evaluation/stats.py`) and the contiguous-candle rule (a gap blocks the decision and gaps are never filled, `strategy_1_signals`). Changing either means changing the code and this document together.
 
 ## Source defaults (per strategy)
 

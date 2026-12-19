@@ -23,13 +23,15 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from app.contracts.models import Candle
+from app.evaluation.defaults import QUALITY
 from app.evaluation.optimise import candidates, select
 from app.evaluation.outcomes import Labelled, Outcome, Signal
 from app.evaluation.replay import EXPIRIES, Params, strategy_1_signals
 from app.evaluation.stats import Summary, summarise
 
 MINUTE = 60
-SCORE_MINUTES = 3  # the expiry the candidate selection is scored on; mirrors optimise.py
+# The expiry the candidate selection is scored on, in whole minutes, from the shared defaults.
+SCORE_MINUTES = QUALITY.score_expiry_seconds // MINUTE
 SOURCE_PARAMS = Params()
 
 
@@ -115,7 +117,7 @@ class SplitResult:
 
 
 def split_summaries(
-    prepared: Prepared, params: Params, train_fraction: float = 0.5
+    prepared: Prepared, params: Params, train_fraction: float = QUALITY.train_fraction
 ) -> SplitResult:
     """Train and test summaries for every expiry, split by decision time with an embargo.
 
@@ -127,7 +129,7 @@ def split_summaries(
     first = int(prepared.candles[0].open_time.timestamp())
     last = int(prepared.candles[-1].open_time.timestamp())
     cutoff = first + int((last - first) * train_fraction)
-    embargo = max(EXPIRIES) + MINUTE
+    embargo = QUALITY.embargo_seconds
     train_s: dict[int, Summary] = {}
     test_s: dict[int, Summary] = {}
     for expiry_s in EXPIRIES:

@@ -131,3 +131,43 @@ def test_source_defaults_match_the_input_calls_in_the_source_file():
     assert d.filter_timeframe == "5m"
     assert "candle_time_res = input(6," in src  # candle_time[6] == "1m"
     assert d.check_timeframe == "1m"
+
+
+def test_outside_bar_sell_on_the_mirror_pattern():
+    bars = [Bar(1.2, 1.0), Bar(1.3, 1.1), Bar(1.0, 1.2), Bar(1.2, 1.0)]
+    result = family_directions(bars, indicators(4), [])
+    assert only(result, "outside_bar") is Direction.SELL
+
+
+def test_double_engulfing_sell_needs_the_bearish_filter_engulfing():
+    bars = [FLAT, FLAT, Bar(1.0, 1.2), Bar(1.25, 0.98)]
+    filter_bars = [Bar(1.0, 1.2), Bar(1.25, 0.98)]
+    result = family_directions(bars, indicators(4), filter_bars)
+    assert only(result, "double_engulfing") is Direction.SELL
+
+
+def test_double_engulfing_sell_is_neutral_when_filter_is_not_bearish():
+    bars = [FLAT, FLAT, Bar(1.0, 1.2), Bar(1.25, 0.98)]
+    filter_bars = [Bar(1.0, 1.2), Bar(0.98, 1.25)]  # latest filter bar is bullish
+    result = family_directions(bars, indicators(4), filter_bars)
+    assert result["double_engulfing"] is Direction.NEUTRAL
+
+
+def test_mismatched_indicator_lengths_raise_instead_of_reading_the_wrong_bar():
+    import pytest
+
+    bars = [FLAT] * 4
+    for name in ("fast", "slow", "trend", "macd", "signal"):
+        too_short = indicators(3)
+        too_long = indicators(5)
+        for ind in (too_short, too_long):
+            with pytest.raises(ValueError, match=name):
+                # Only the one field under test is misaligned; the others match the bars.
+                bad = Indicators(
+                    fast=ind.fast if name == "fast" else [None] * 4,
+                    slow=ind.slow if name == "slow" else [None] * 4,
+                    trend=ind.trend if name == "trend" else [None] * 4,
+                    macd=ind.macd if name == "macd" else [None] * 4,
+                    signal=ind.signal if name == "signal" else [None] * 4,
+                )
+                family_directions(bars, bad, [])

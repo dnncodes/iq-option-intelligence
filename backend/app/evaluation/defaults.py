@@ -18,8 +18,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from types import MappingProxyType
 
-from app.evaluation.stats import Z_95
-
 MINUTE_SECONDS = 60
 
 
@@ -31,14 +29,10 @@ class QualityDefaults:
     score_expiry_seconds: int = 3 * MINUTE_SECONDS
     # A rate is reported only with at least this many decided trades.
     min_decided: int = 200
-    # Two-sided confidence for the Wilson interval (z value, 95%).
-    confidence_z: float = Z_95
     # Share of the history used for training; the rest is held out for testing.
     train_fraction: float = 0.5
     # Seconds of embargo after the training cutoff, so no test trade is open across the split.
     embargo_seconds: int = 5 * MINUTE_SECONDS + MINUTE_SECONDS  # longest expiry plus one candle
-    # Required contiguity: a signal needs an unbroken run of closed candles. Gaps are never filled.
-    require_contiguous_candles: bool = True
     # Broker payout ratio. Not verified (docs/provider-verification.md): breakeven is None.
     payout_ratio: float | None = None
 

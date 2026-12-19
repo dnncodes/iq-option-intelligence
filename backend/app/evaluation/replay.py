@@ -116,7 +116,7 @@ def prepare(conn: sqlite3.Connection, active_id: int) -> Prepared | None:
 
 def run_prepared(
     prepared: Prepared | None,
-    train_fraction: float = 0.5,
+    train_fraction: float = QUALITY.train_fraction,
     params: Params = SOURCE_PARAMS,
 ) -> Report:
     if prepared is None:
@@ -129,7 +129,7 @@ def run_prepared(
     # One fixed time cutoff for every parameter set, so candidates share the same periods.
     span = prepared.last_second - prepared.first_second
     cutoff = prepared.first_second + int(span * train_fraction)
-    embargo = max(EXPIRIES) + 1
+    embargo = QUALITY.embargo_seconds
     train = [r for r in labelled if r.signal.second < cutoff]
     test = [r for r in labelled if r.signal.second >= cutoff + embargo]
     return Report(
@@ -144,7 +144,7 @@ def run_prepared(
 def run(
     conn: sqlite3.Connection,
     active_id: int,
-    train_fraction: float = 0.5,
+    train_fraction: float = QUALITY.train_fraction,
     params: Params = SOURCE_PARAMS,
 ) -> Report:
     return run_prepared(prepare(conn, active_id), train_fraction, params)

@@ -189,7 +189,21 @@ def family_directions(
     Every family is reported separately. Combining them into one slot direction is a decision
     that is still open (see the module docstring). Returns NEUTRAL for every family when there is
     not enough history.
+
+    Every indicator series must be aligned one value per bar. Mismatched lengths raise ValueError,
+    because indexing by the last bar would otherwise read a value from the wrong candle.
     """
+    for name, series in (
+        ("fast", ind.fast),
+        ("slow", ind.slow),
+        ("trend", ind.trend),
+        ("macd", ind.macd),
+        ("signal", ind.signal),
+    ):
+        if len(series) != len(bars):
+            raise ValueError(
+                f"indicator series '{name}' has {len(series)} values for {len(bars)} bars"
+            )
     if len(bars) < MIN_BARS:
         return {f: Direction.NEUTRAL for f in FAMILIES}
     t = len(bars) - 1
