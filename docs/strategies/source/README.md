@@ -13,7 +13,7 @@ input for implementing and reviewing the strategies. They are not yet executed b
 | `strategy_4_setup_circulo_pro.txt` | strategy_4 | Setup CIRCULO Pro | Uses `upline_color` and `lowline_color`, which are never declared |
 | `strategy_5_trader_price_2024.txt` | strategy_5 | Trader Price 2024, TD-style count | `method_id` is set three times; only the last is effective |
 | `strategy_6_iqsignal.txt` | strategy_6 | IQSignal, engulfing arrows | |
-| (none) | strategy_7 | SCRIPT GAP TRADER | **Not in the paste.** Still needs its source |
+| `strategy_7_double_engulfing.txt` | strategy_7 | Double Engulfing (MA-filtered engulfing plus a higher-timeframe engulfing) | **Name mismatch:** `docs/strategies/strategy_7.md` describes "SCRIPT GAP TRADER", a different script. Confirm which one slot 7 holds |
 
 Reference files (not strategy slots):
 
@@ -39,7 +39,8 @@ Everything else is kept as written, including Portuguese comments and commented-
 - **Undeclared colours (strategy_4):** `upline_color` and `lowline_color` are used but not defined.
 - **Multiple method_id (strategy_5):** three `method_id` inputs are set; only the last one is effective.
 - **Zigzag reversal distance (ref_fitrader_zigzag):** `percentage` is divided by 100 and then again in `reverse_range`.
-- **Missing strategy 7:** SCRIPT GAP TRADER needs its source before it can be implemented.
+- **Strategy 7 name mismatch:** the paste is "Double Engulfing", but `docs/strategies/strategy_7.md` reviews "SCRIPT GAP TRADER". One of the two is wrong for slot 7.
+- **Overlap:** Double Engulfing's engulfing rules are the same family as strategy_2's Engulfing and Double Engulfing signals. Count them once.
 
 ## Security
 
