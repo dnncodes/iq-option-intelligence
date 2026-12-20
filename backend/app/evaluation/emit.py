@@ -1,9 +1,10 @@
 """Emit the best-available signal, labelled honestly.
 
 Rule: the family with the highest TRAINING win rate at the score expiry is emitted, provided it has
-at least QUALITY.min_decided decided training trades and has a fire on some symbol. The signal is
-marked `passes_pass_mark: false` whenever the Holm test does not admit it. The pass mark does not
-gate emission, so a run always yields a signal when any family has enough data.
+at least QUALITY.min_decided decided training trades, a training win rate above 0.5 (the owner's
+rule), and a fire on some symbol. The signal is marked `passes_pass_mark: false` whenever the Holm
+test does not admit it. The pass mark does not gate emission; the above-0.5 training rule does.
+If no family qualifies, no signal is emitted (signal is null).
 
 Honesty rules:
 - The family is ranked on training trades only. Held-out numbers are reported next to it and are
@@ -47,12 +48,14 @@ def best_available(conn: sqlite3.Connection, instrument_ids: list[int],
                    now: int | None = None) -> dict[str, object] | None:
     """Best family by TRAINING win rate, with its latest decision candle across all symbols.
 
-    A family qualifies for ranking if it has at least QUALITY.min_decided decided training trades.
-    The pass mark (Holm admission) is reported in `passes_pass_mark`; it does not gate emission.
+    A family qualifies for ranking if it has at least QUALITY.min_decided decided training trades
+    and a training win rate above 0.5. The pass mark (Holm admission) is reported in
+    `passes_pass_mark`; it does not gate emission.
     """
     res = run(conn, instrument_ids)
     stats: dict[str, tuple[int, int]] = res["train_stats"]  # type: ignore[assignment]
-    candidates = {f: (w, d) for f, (w, d) in stats.items() if d >= QUALITY.min_decided}
+    candidates = {f: (w, d) for f, (w, d) in stats.items()
+                  if d >= QUALITY.min_decided and w / d > 0.5}
     if not candidates:
         return None
     ranked = sorted(candidates.items(), key=lambda kv: (kv[1][0] / kv[1][1], kv[0]), reverse=True)
