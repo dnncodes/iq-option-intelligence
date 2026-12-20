@@ -20,13 +20,14 @@ from collections.abc import Sequence
 from app.contracts.models import Direction
 from app.strategies.families import OHLC, Signals
 
-# td_setup_* are events from the source (no direction). td_reversal_* are a CANDIDATE rule that
-# is NOT in the source: after a completed up-count of 9 trade SELL, after a down-count of 9 trade
-# BUY. The candidates are reported by the family replay only; the family selection excludes them
-# (NON_SOURCE_FAMILIES), so they can never reach an emitted signal.
+# td_setup_* are events from the source (no direction). td_reversal_* are a PROPOSED direction
+# convention, NOT in the owner's source: after a completed up-count of 9 trade SELL, after a
+# down-count of 9 trade BUY. The owner approved this proposal for evaluation. It is labelled
+# `proposed` in every output and is selected only by the training-period rule in
+# app.evaluation.selection, like every other family.
 FAMILIES = ("td_setup_sell", "td_setup_buy", "td_reversal_sell", "td_reversal_buy")
 EVENT_FAMILIES = ("td_setup_sell", "td_setup_buy")
-NON_SOURCE_FAMILIES = ("td_reversal_sell", "td_reversal_buy")
+PROPOSED_FAMILIES = ("td_reversal_sell", "td_reversal_buy")
 SETUP_COUNT = 9
 LOOKBACK = 4
 MIN_BARS = LOOKBACK + 1

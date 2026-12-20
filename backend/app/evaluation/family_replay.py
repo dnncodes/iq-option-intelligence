@@ -21,10 +21,18 @@ from app.evaluation.defaults import QUALITY
 from app.evaluation.minute_replay import MINUTE, label_minutes
 from app.evaluation.outcomes import Labelled, Signal
 from app.evaluation.stats import Summary, summarise
-from app.strategies import strategy_3, strategy_4, strategy_5, strategy_6, strategy_7
+from app.strategies import (
+    strategy_2_proposed,
+    strategy_3,
+    strategy_4,
+    strategy_5,
+    strategy_6,
+    strategy_7,
+)
 from app.strategies.families import OHLC
 
 MODULES: dict[str, ModuleType] = {
+    "strategy_2_proposed": strategy_2_proposed,
     "strategy_3": strategy_3,
     "strategy_4": strategy_4,
     "strategy_5": strategy_5,

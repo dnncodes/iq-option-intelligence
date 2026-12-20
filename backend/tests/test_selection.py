@@ -64,16 +64,57 @@ def test_family_with_rate_at_half_or_below_is_never_admitted():
     assert sel({"low": (4_800, 10_000)}) == {}
 
 
-def test_selection_covers_strategy_1_and_blocks_strategy_2():
+def test_selection_covers_strategy_1_and_proposed_strategy_2_and_blocks_source_strategy_2():
     from app.evaluation.selection import BLOCKED_STRATEGIES, DEFAULT_STRATEGIES
 
     assert "strategy_1" in DEFAULT_STRATEGIES
+    assert "strategy_2_proposed" in DEFAULT_STRATEGIES
     assert "strategy_2" not in DEFAULT_STRATEGIES
     assert "strategy_2" in BLOCKED_STRATEGIES
 
 
-def test_non_source_reversal_families_are_excluded_from_selection():
+def test_proposed_reversal_families_are_selected_and_labelled_proposed():
+    from app.evaluation.selection import is_proposed
     from app.strategies import strategy_5
 
-    assert set(strategy_5.NON_SOURCE_FAMILIES) == {"td_reversal_sell", "td_reversal_buy"}
-    assert set(strategy_5.NON_SOURCE_FAMILIES) <= set(strategy_5.FAMILIES)
+    assert set(strategy_5.PROPOSED_FAMILIES) == {"td_reversal_sell", "td_reversal_buy"}
+    assert set(strategy_5.PROPOSED_FAMILIES) <= set(strategy_5.FAMILIES)
+    assert is_proposed("strategy_5.td_reversal_sell")
+    assert is_proposed("strategy_2_proposed.macd_cross")
+    assert not is_proposed("strategy_4.bear_down")
+
+
+def test_proposed_strategy_2_evaluates_on_a_synthetic_run_without_error():
+    from app.strategies import strategy_2_proposed as s2p
+    from app.strategies.families import OHLC
+
+    t0 = 1_700_000_000
+    bars = []
+    price = 100.0
+    for k in range(400):
+        o = price
+        price = price + (0.3 if k % 7 < 4 else -0.2)
+        bars.append(OHLC(open=o, high=max(o, price) + 0.1, low=min(o, price) - 0.1, close=price))
+    times = [t0 + 60 * k for k in range(400)]
+    out = s2p.evaluate(bars, times)
+    assert set(out) == set(s2p.FAMILIES)
+    for _family, hits in out.items():
+        for index, direction in hits:
+            assert 0 <= index < len(bars)
+            assert direction.value in ("BUY", "SELL")
+
+
+def test_shared_window_spans_all_symbols_not_each_symbol_alone():
+    import sqlite3
+
+    from app.evaluation.selection import shared_window
+
+    conn = sqlite3.connect(":memory:")
+    conn.execute("CREATE TABLE candles_history (instrument_id INT, size INT, from_ts INT)")
+    conn.executemany(
+        "INSERT INTO candles_history VALUES (?, 60, ?)",
+        [(1, 1_000), (1, 5_000), (2, 3_000), (2, 9_000)],  # symbol 1 spans 1000-5000 only
+    )
+    assert shared_window(conn, [1]) == (1_000, 5_000)
+    assert shared_window(conn, [1, 2]) == (1_000, 9_000)
+    assert shared_window(conn, []) is None

@@ -28,10 +28,13 @@ from app.evaluation.outcomes import Outcome
 from app.evaluation.selection import (
     BLOCKED_STRATEGIES,
     DEFAULT_STRATEGIES,
+    PROPOSED_FAMILY_SUFFIXES,
+    PROPOSED_STRATEGIES,
     SCORE_MINUTES,
     Hit,
     SymbolData,
     _label,
+    is_proposed,
     run,
 )
 from app.evaluation.stats import wilson_interval
@@ -85,6 +88,7 @@ def best_available(conn: sqlite3.Connection, instrument_ids: list[int],
         "stale": (now_ts - close_utc) / 60 > MAX_SIGNAL_AGE_MINUTES,
         "expiry_minutes": SCORE_MINUTES,
         "passes_pass_mark": family in res["admitted"],  # type: ignore[operator]
+        "family_is_proposed": is_proposed(family),
         "training_rate_above_half": tw / td > 0.5,
         "training": {"decided": td, "wins": tw, "rate": round(tw / td, 4),
                      "wilson95": [round(lo, 4), round(hi, 4)]},
@@ -115,6 +119,8 @@ def emit_once(db: str, out: Path) -> dict[str, object]:
         "compute_seconds": elapsed,
         "strategies_evaluated": list(DEFAULT_STRATEGIES),
         "strategies_blocked": BLOCKED_STRATEGIES,
+        "strategies_proposed": list(PROPOSED_STRATEGIES),
+        "proposed_family_suffixes": list(PROPOSED_FAMILY_SUFFIXES),
         "signal": signal,
         "note": "Best-available signal. Not a qualifying signal unless passes_pass_mark is true.",
     }
