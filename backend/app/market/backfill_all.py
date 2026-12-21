@@ -48,7 +48,7 @@ async def run(days: float, size: int, report: Path | None,
     register_secret(ssid)
 
     path = sqlite_path(settings.database_url)
-    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    conn = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)
     try:
         symbols = scanned_symbols(conn)
     finally:

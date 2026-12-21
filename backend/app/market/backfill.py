@@ -27,7 +27,7 @@ from pathlib import Path
 
 from app.config import get_settings, sqlite_path
 from app.logging_setup import configure_logging, register_secret
-from app.market.iq_adapter import open_authenticated
+from app.market.iq_adapter import open_authenticated, wait_for_reply
 from app.storage.migrations import apply_migrations
 
 log = logging.getLogger(__name__)
@@ -146,16 +146,29 @@ async def fetch_pages(endpoint: str, ssid: str, active_id: int, size: int,
         await ws.close()
 
 
-async def _wait_candles(ws, rid: str) -> list[dict]:
-    deadline = time.monotonic() + REPLY_TIMEOUT
-    while True:
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            raise TimeoutError(f"no candles reply for request {rid}")
-        raw = await asyncio.wait_for(ws.recv(), remaining)
+def candles_from_reply(raw: str | bytes, rid: str) -> list[dict] | None:
+    """The candle list if `raw` is the `candles` reply to request `rid`, otherwise None.
+
+    Non-JSON frames and replies to other requests are skipped, as the live adapter skips the
+    frames it does not use, so one stray frame cannot abort a backfill. A reply for `rid` with a
+    malformed body is a protocol error and raises ValueError.
+    """
+    try:
         obj = json.loads(raw)
-        if isinstance(obj, dict) and obj.get("name") == "candles" and obj.get("request_id") == rid:
-            return obj["msg"]["candles"]
+    except ValueError:
+        return None
+    if not isinstance(obj, dict) or obj.get("name") != "candles" or obj.get("request_id") != rid:
+        return None
+    msg = obj.get("msg")
+    candles = msg.get("candles") if isinstance(msg, dict) else None
+    if not isinstance(candles, list):
+        raise ValueError(f"malformed candles reply for request {rid}")
+    return candles
+
+
+async def _wait_candles(ws, rid: str) -> list[dict]:
+    return await wait_for_reply(ws, lambda raw: candles_from_reply(raw, rid), REPLY_TIMEOUT,
+                                f"candles for request {rid}")
 
 
 async def backfill(database_url: str, endpoint: str, ssid: str, active_id: int,

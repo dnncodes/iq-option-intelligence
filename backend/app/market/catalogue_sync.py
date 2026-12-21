@@ -12,6 +12,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from app.config import sqlite_path
 from app.market.iq_adapter import CatalogueEntry
 
 PROVIDER = "iq-option"
@@ -137,12 +138,12 @@ def list_instruments(conn: sqlite3.Connection) -> list[dict]:
 
 def read_instruments(database_url: str) -> list[dict]:
     """Read-only view for the API. A missing database or table gives an empty list."""
-    prefix = "sqlite:///"
-    if not database_url.startswith(prefix):
-        return []
-    path = database_url[len(prefix):]
     try:
-        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        path = sqlite_path(database_url)  # resolves relative URLs against backend/, not the cwd
+    except ValueError:
+        return []
+    try:
+        conn = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)
     except sqlite3.OperationalError:
         return []
     try:
