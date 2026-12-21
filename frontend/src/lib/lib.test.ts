@@ -3,6 +3,7 @@ import type { HistoryEntry } from '../api/history'
 import type { Instrument } from '../api/instruments'
 import { instrument } from '../testing/fixtures'
 import { assetOptions } from './assets'
+import { displaySymbol, symbolMatches } from './symbol'
 import { csvCell, entriesToCsv } from './csv'
 import { expiryLabel, interval95, minutesAgo, NO_VALUE, pct, usd, utcClock, utcDateTime } from './format'
 import { balance, gaugeLabel } from './gauge'
@@ -58,7 +59,7 @@ describe('csv export', () => {
       time: '2026-12-20T14:00:00+00:00', expiry_seconds: 180, direction: 'BUY', outcome: 'WIN' }
     const lines = entriesToCsv([e]).trimEnd().split('\r\n')
     expect(lines[0]).toBe('time_utc,asset,direction,strategy,expiry,result')
-    expect(lines[1]).toBe('2026-12-20T14:00:00+00:00,EURUSD-op,BUY,strategy_1,3m,WIN')
+    expect(lines[1]).toBe('2026-12-20T14:00:00+00:00,EUR/USD,BUY,strategy_1,3m,WIN')
     expect(entriesToCsv([]).trimEnd().split('\r\n')).toHaveLength(1)
   })
 })
@@ -135,7 +136,7 @@ describe('asset options', () => {
 
   it('keeps a disabled selected asset visible and labels it', () => {
     const opts = assetOptions(list, 1861)
-    expect(opts[0]).toEqual({ id: 1861, label: 'EURUSD-op (disabled in catalogue)' })
+    expect(opts[0]).toEqual({ id: 1861, label: 'EUR/USD (disabled in catalogue)' })
     expect(opts.map((o) => o.id)).toEqual([1861, 76, 77])
   })
 
@@ -178,5 +179,30 @@ describe('most active assets', () => {
     expect(mostActive(many)).toHaveLength(5)
     expect(mostActive(many, 2)).toHaveLength(2)
     expect(many).toEqual(copy)
+  })
+})
+
+describe('platform symbol names', () => {
+  it('writes currency pairs with a slash and the market in brackets', () => {
+    expect(displaySymbol('EURUSD-OTC')).toBe('EUR/USD (OTC)')
+    expect(displaySymbol('USDCOP-OTC')).toBe('USD/COP (OTC)')
+    expect(displaySymbol('XAUUSD-OTC')).toBe('XAU/USD (OTC)')
+    expect(displaySymbol('BTCUSD-op')).toBe('BTC/USD')
+    expect(displaySymbol('SHIBUSD-OTC')).toBe('SHIB/USD (OTC)')
+  })
+  it('keeps names that already have a slash and names that are not pairs', () => {
+    expect(displaySymbol('US30/JP225-OTC')).toBe('US30/JP225 (OTC)')
+    expect(displaySymbol('AMZN/ALIBABA-OTC')).toBe('AMZN/ALIBABA (OTC)')
+    expect(displaySymbol('UK100-OTC')).toBe('UK100 (OTC)')
+    expect(displaySymbol('GOOGLE-OTC')).toBe('GOOGLE (OTC)')
+    expect(displaySymbol('USNDAQ100-OTC')).toBe('USNDAQ100 (OTC)')
+  })
+  it('shows a dash when there is no symbol', () => {
+    expect(displaySymbol(null)).toBe('—')
+  })
+  it('matches a search typed either way', () => {
+    expect(symbolMatches('EURUSD-OTC', 'eur/usd')).toBe(true)
+    expect(symbolMatches('EURUSD-OTC', 'EURUSD')).toBe(true)
+    expect(symbolMatches('EURUSD-OTC', 'gbp')).toBe(false)
   })
 })

@@ -1,6 +1,7 @@
 import type { History, HistoryEntry } from '../api/history'
 import { entriesToCsv } from '../lib/csv'
 import { expiryLabel, NO_VALUE, utcDateTime } from '../lib/format'
+import { displaySymbol } from '../lib/symbol'
 import { Chip } from '../ui/parts'
 
 const RESULT_TONE: Record<HistoryEntry['outcome'], string> = {
@@ -64,7 +65,7 @@ export function HistoryTable({ history: h, onPage }: Props) {
               <tr key={e.key}>
                 <td>{h.total - h.offset - i}</td>
                 <td>{utcDateTime(e.time)}</td>
-                <td>{e.symbol}</td>
+                <td>{displaySymbol(e.symbol)}</td>
                 <td className={e.direction === 'BUY' ? 'buy' : 'sell'}>{e.direction}</td>
                 <td>{e.strategy_id.replace('_', ' ')}</td>
                 <td>{expiryLabel(e.expiry_seconds)}</td>

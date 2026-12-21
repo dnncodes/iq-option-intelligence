@@ -63,10 +63,6 @@ export default function DashboardPage() {
         </p>
       )}
       {!dash.data && !error && <p className="muted">Loading dashboard...</p>}
-      {dash.data && (
-        <Watchlist data={dash.data} assets={assets} expiration={expiration} selected={asset}
-          onSelect={setAsset} />
-      )}
       <Filters assets={assets} asset={asset} query={query} timeframe={timeframe}
         expiration={expiration} onAsset={setAsset} onQuery={setQuery}
         onTimeframe={setTimeframe} onExpiration={setExpiration} />
@@ -84,6 +80,10 @@ export default function DashboardPage() {
             </div>
           </div>
         </>
+      )}
+      {dash.data && (
+        <Watchlist data={dash.data} assets={assets} expiration={expiration} selected={asset}
+          onSelect={setAsset} />
       )}
       {dash.data && <QuickStatus feed={dash.data.feed.state} />}
       <p className="footnote">

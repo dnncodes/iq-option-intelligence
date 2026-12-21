@@ -2,6 +2,7 @@ import type { Dashboard, Expiration } from '../api/dashboard'
 import type { Instrument } from '../api/instruments'
 import { NO_VALUE } from '../lib/format'
 import { mostActive } from '../lib/watch'
+import { displaySymbol } from '../lib/symbol'
 import { Panel } from '../ui/parts'
 
 interface Props {
@@ -27,7 +28,7 @@ export function Watchlist({ data, assets, expiration, selected, onSelect }: Prop
           {items.map((a) => (
             <li key={a.instrument_id} className="asset-card">
               <div className="asset-top">
-                <strong>{a.canonical_symbol}</strong>
+                <strong>{displaySymbol(a.canonical_symbol)}</strong>
                 <span className="muted small-text">{a.category.toLowerCase()}</span>
               </div>
               <p className="asset-payout" title="Payouts are not verified">

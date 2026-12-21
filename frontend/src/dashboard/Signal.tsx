@@ -1,4 +1,5 @@
 import type { Dashboard } from '../api/dashboard'
+import { displaySymbol } from '../lib/symbol'
 import { balance, gaugeLabel } from '../lib/gauge'
 import { Panel } from '../ui/parts'
 
@@ -37,7 +38,7 @@ export function FinalSignal({ data }: { data: Dashboard }) {
         <p className="direction big none">NO SIGNAL</p>
       )}
       <p className="muted small-text">
-        {data.asset.canonical_symbol ?? `active ${data.asset.active_id}`} · expiration{' '}
+        {data.asset.canonical_symbol ? displaySymbol(data.asset.canonical_symbol) : `active ${data.asset.active_id}`} · expiration{' '}
         {data.expiration} · timeframe {data.timeframe}
       </p>
       {/* Only a lower 95% confidence bound may be shown; any other value is withheld. */}

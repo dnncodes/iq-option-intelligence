@@ -1,4 +1,5 @@
 import type { Emitted, EmittedSignal, RateBlock } from '../api/emitted'
+import { displaySymbol } from '../lib/symbol'
 import { interval95, minutesAgo, pct, utcDateTime } from '../lib/format'
 import { Panel } from '../ui/parts'
 
@@ -47,7 +48,7 @@ export function CandidatePanel({ emitted }: { emitted: Emitted | null }) {
           <p className="muted small-text">Last emitted candidate · {s.expiry_minutes ?? '?'} min</p>
           <p className={`direction big ${s.direction?.toLowerCase() ?? 'none'}`}>{s.direction ?? 'NONE'}</p>
           <p className="muted small-text">
-            {s.family ?? 'unknown family'} · {s.symbol ?? `asset ${s.instrument_id ?? '?'}`}
+            {s.family ?? 'unknown family'} · {s.symbol ? displaySymbol(s.symbol) : `asset ${s.instrument_id ?? '?'}`}
           </p>
           <p className="muted small-text">
             Decision candle {utcDateTime(s.decision_candle_open)}

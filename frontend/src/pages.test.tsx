@@ -52,7 +52,7 @@ describe('dashboard page', () => {
     expect(panel.textContent).toContain('34 min · stale')
     expect(panel.textContent).toContain('Not computed')
     expect(panel.textContent).toContain('Why this is not a signal to act on')
-    expect(panel.textContent).toContain('EURUSD-OTC')
+    expect(panel.textContent).toContain('EUR/USD (OTC)')
   })
 
   it('says so when the emitter produced no candidate', async () => {
@@ -135,7 +135,7 @@ describe('dashboard page', () => {
     })
     expect(panel.textContent).toContain('payout unavailable')
     expect(panel.textContent).toContain('validation: not run')
-    expect(panel.textContent).not.toContain('EURUSD-op')
+    expect(panel.textContent).not.toMatch(/EUR\/USD(?! \(OTC\))/)
     expect(panel.textContent).not.toMatch(/\d+%/)
     fireEvent.click(within(panel).getAllByRole('button', { name: 'View analysis' })[1])
     await waitFor(() => expect((screen.getByRole('combobox', { name: 'Asset' }) as HTMLSelectElement).value).toBe('77'))
@@ -193,7 +193,7 @@ describe('history page', () => {
     open()
     await waitFor(() => expect(screen.getByTestId('stat-winrate').textContent).toContain('not validated: 3 of 200'))
     expect(screen.getByTestId('stat-winrate').textContent).not.toContain('66')
-    expect(screen.getByTestId('history-table').textContent).toContain('EURUSD-op')
+    expect(screen.getByTestId('history-table').textContent).toContain('EUR/USD')
   })
 
   it('shows the rate with its interval and n once validated', async () => {
