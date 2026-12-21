@@ -55,7 +55,9 @@ plus `pip-audit` on every pull request.
    then `npm ci` in `frontend/`.
 2. Copy `.env.example` to `.env` and fill it in on the host. Leave `MARKET_DATA_ENABLED=false`
    until you deliberately want the recorder or a backfill to connect.
-3. Run `.\scripts\deploy-check.ps1`, then start the API.
+3. Run `.\scripts\deploy-check.ps1`, then start the app with `.\scripts\dev.ps1 -Production`
+   (add `-Record` to record live bars). It runs one hidden API process that serves the built
+   dashboard at http://127.0.0.1:8000, and `.\scripts\dev.ps1 -Stop` stops it. Logs are in `.run\logs`.
 4. Fetch history (section 6), then run the emitter once so the dashboard has a current candidate.
 5. Run the API as a service (Windows service or scheduled task, or `systemd` on Linux) so it
    restarts after a reboot. Keep `LOG_LEVEL=INFO`.
