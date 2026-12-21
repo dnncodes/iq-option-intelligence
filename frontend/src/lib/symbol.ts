@@ -4,12 +4,14 @@
 const QUOTES = 'USD|EUR|GBP|JPY|CHF|CAD|AUD|NZD|ZAR|SGD|INR|COP|TRY|MXN|NOK|SEK|HKD|CNH'
 const PAIR = new RegExp(`^([A-Z]{3,5})(${QUOTES})$`)
 const SUFFIX = /-(OTC|op)$/i
+// Commodity codes that end in USD but are not a pair of two currencies.
+const NOT_A_PAIR = new Set(['USOUSD', 'UKOUSD'])
 
 export function displaySymbol(raw: string | null | undefined): string {
   if (!raw) return '—'
   const market = SUFFIX.exec(raw)?.[1]
   const base = raw.replace(SUFFIX, '')
-  const pair = base.includes('/') ? base : base.replace(PAIR, '$1/$2')
+  const pair = base.includes('/') || NOT_A_PAIR.has(base) ? base : base.replace(PAIR, '$1/$2')
   if (!market) return pair
   return market.toUpperCase() === 'OTC' ? `${pair} (OTC)` : pair
 }

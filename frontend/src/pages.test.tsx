@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import App from './App'
+import { ErrorBoundary } from './ui/ErrorBoundary'
 import { dashboard, emittedOk, entry, history, instrument, json, mockApi, UNAVAILABLE } from './testing/fixtures'
 
 beforeEach(() => { window.location.hash = '' })
@@ -268,5 +269,16 @@ describe('history page', () => {
     const link = await screen.findByRole('link', { name: 'Dashboard' })
     expect(link.getAttribute('href')).toBe('#/')
     expect(screen.getByRole('link', { name: 'History' }).getAttribute('aria-current')).toBe('page')
+  })
+})
+
+describe('render errors', () => {
+  it('shows a message and a reload button instead of a blank page', () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const Broken = () => { throw new Error('boom') }
+    render(<ErrorBoundary><Broken /></ErrorBoundary>)
+    expect(screen.getByTestId('render-error').textContent).toContain('Something went wrong')
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy()
+    quiet.mockRestore()
   })
 })

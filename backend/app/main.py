@@ -1,7 +1,9 @@
 """FastAPI application entry point.
 
-Phase 1 exposes only health and configuration-status endpoints. No market
-data, strategy or signal endpoints exist yet.
+Read-only JSON endpoints under /api (health, configuration status, instruments, dashboard,
+performance, emitted candidate, signal history). When the frontend has been built, the same
+process serves it, so one command runs the whole app on one origin. No endpoint writes data
+or places an order.
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app import __version__
 from app.config import get_settings
@@ -40,9 +43,28 @@ def _open_or_503(database_url: str) -> sqlite3.Connection:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
-def create_app(emitted_path: Path | None = None) -> FastAPI:
+FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+
+# Sent with every response. The page loads only its own scripts and styles and calls only its
+# own origin, and it cannot be framed. The API docs page loads its viewer from a CDN, so it is
+# the one path left without a content policy.
+_SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Cross-Origin-Opener-Policy": "same-origin",
+}
+_CONTENT_POLICY = (
+    "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+    "connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+)
+_DOCS_PATHS = ("/docs", "/redoc", "/openapi.json")
+
+
+def create_app(emitted_path: Path | None = None, frontend_dist: Path | None = None) -> FastAPI:
     settings = get_settings()
     signal_file = emitted_path or EMITTED_PATH
+    dist = frontend_dist or FRONTEND_DIST
     configure_logging(settings.log_level)
     for secret in (
         settings.iq_ssid,
@@ -63,6 +85,15 @@ def create_app(emitted_path: Path | None = None) -> FastAPI:
         allow_methods=["GET"],
         allow_headers=["Content-Type"],
     )
+
+    @app.middleware("http")
+    async def security_headers(request, call_next):  # noqa: ANN001
+        response = await call_next(request)
+        for name, value in _SECURITY_HEADERS.items():
+            response.headers.setdefault(name, value)
+        if not request.url.path.startswith(_DOCS_PATHS):
+            response.headers.setdefault("Content-Security-Policy", _CONTENT_POLICY)
+        return response
 
     @app.get("/api/health", tags=["system"])
     async def health() -> dict[str, str]:
@@ -145,6 +176,11 @@ def create_app(emitted_path: Path | None = None) -> FastAPI:
         finally:
             conn.close()
         return body
+
+    # Mounted last so every /api route above wins. The router is hash based, so no fallback
+    # route is needed. Without a build the API still runs and the dashboard dev server is used.
+    if (dist / "index.html").is_file():
+        app.mount("/", StaticFiles(directory=dist, html=True), name="frontend")
 
     return app
 

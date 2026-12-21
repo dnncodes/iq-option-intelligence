@@ -196,6 +196,7 @@ describe('platform symbol names', () => {
     expect(displaySymbol('UK100-OTC')).toBe('UK100 (OTC)')
     expect(displaySymbol('GOOGLE-OTC')).toBe('GOOGLE (OTC)')
     expect(displaySymbol('USNDAQ100-OTC')).toBe('USNDAQ100 (OTC)')
+    expect(displaySymbol('USOUSD-OTC')).toBe('USOUSD (OTC)')
   })
   it('shows a dash when there is no symbol', () => {
     expect(displaySymbol(null)).toBe('—')

@@ -6,8 +6,8 @@ guarantee any win rate. It is a recommendation tool, not financial advice.
 ## Status
 
 The backend includes the market-data adapter, a recorder, a history backfill, strategies 1 and 3–7,
-and a signal emitter that writes `docs/signals/latest-signal.json`. Nothing is sent to any
-outward channel, and no orders are placed.
+and a signal emitter that writes `docs/signals/latest-signal.json`, and an optional Telegram notifier
+(off unless `TELEGRAM_ENABLED=true`). No orders are placed. See `docs/DEPLOYMENT.md` to run it.
 
 The live feed is off by default (`MARKET_DATA_ENABLED=false`) and must be enabled explicitly. The
 emitter currently reports **no qualifying signal**: no strategy family passes the admission test.
