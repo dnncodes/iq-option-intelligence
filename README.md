@@ -5,9 +5,13 @@ guarantee any win rate. It is a recommendation tool, not financial advice.
 
 ## Status
 
-**Phase 1: foundation.** The backend exposes health and configuration-status endpoints. The
-frontend shows backend connectivity. No market data, strategies or signals are implemented yet.
-See `docs/provider-verification.md` for why the live feed is disabled.
+The backend includes the market-data adapter, a recorder, a history backfill, strategies 1 and 3–7,
+and a signal emitter that writes `docs/signals/latest-signal.json`. Nothing is sent to any
+outward channel, and no orders are placed.
+
+The live feed is off by default (`MARKET_DATA_ENABLED=false`) and must be enabled explicitly. The
+emitter currently reports **no qualifying signal**: no strategy family passes the admission test.
+See `docs/provider-verification.md` for what the provider access covers.
 
 ## Layout
 
