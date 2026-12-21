@@ -78,3 +78,57 @@ async def test_persist_loop_drains_queue_on_stop(repo):
     assert written == 25
     assert repo.count(1861) == 25
     assert adapter.queue.empty()
+
+
+class _FlakyRepo:
+    """Fails the first `failures` writes the way a locked database does, then works."""
+
+    def __init__(self, failures):
+        self.failures, self.calls, self.stored = failures, 0, []
+
+    def upsert_many(self, bars):
+        self.calls += 1
+        if self.calls <= self.failures:
+            raise sqlite3.OperationalError("database is locked")
+        self.stored.extend(bars)
+        return len(bars)
+
+
+class _Adapter:
+    def __init__(self):
+        self.queue = asyncio.Queue()
+
+
+def _bar(second):
+    return SecondBar(active_id=1, second=second, open=1.0, high=1.0, low=1.0, close=1.0,
+                     volume=None, phase="closed")
+
+
+async def test_a_locked_database_does_not_kill_the_writer_or_lose_bars(monkeypatch):
+    import app.storage.bars as bars_module
+
+    monkeypatch.setattr(bars_module, "RETRY_SECONDS", 0.05)
+    adapter, repo, stop = _Adapter(), _FlakyRepo(failures=2), asyncio.Event()
+    task = asyncio.create_task(persist_bars(adapter, repo, stop, batch_size=1, flush_seconds=0.01))
+    for s in range(5):
+        adapter.queue.put_nowait(_bar(s))
+    await asyncio.sleep(1.0)
+    assert not task.done(), "the writer must survive a locked database"
+    stop.set()
+    assert await task == 5
+    assert sorted(b.second for b in repo.stored) == [0, 1, 2, 3, 4]
+    assert repo.calls > 2
+
+
+async def test_unstored_bars_are_capped_so_an_outage_cannot_exhaust_memory(monkeypatch):
+    import app.storage.bars as bars_module
+
+    monkeypatch.setattr(bars_module, "MAX_BUFFERED_BARS", 10)
+    monkeypatch.setattr(bars_module, "RETRY_SECONDS", 0.01)
+    adapter, repo, stop = _Adapter(), _FlakyRepo(failures=10**9), asyncio.Event()
+    task = asyncio.create_task(persist_bars(adapter, repo, stop, batch_size=1, flush_seconds=0.01))
+    for s in range(50):
+        adapter.queue.put_nowait(_bar(s))
+    await asyncio.sleep(0.5)
+    stop.set()
+    assert await task == 0 and not task.cancelled()
