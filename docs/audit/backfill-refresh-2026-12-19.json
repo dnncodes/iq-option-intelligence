@@ -1,0 +1,2870 @@
+{
+  "run_at": "2026-12-20T13:35:03.049665+00:00",
+  "days": 1.0,
+  "size_seconds": 60,
+  "symbols": 286,
+  "ok": 286,
+  "error": 0,
+  "results": [
+    {
+      "instrument_id": 76,
+      "name": "front.EURUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 24
+    },
+    {
+      "instrument_id": 77,
+      "name": "front.EURGBP-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 60,
+      "inserted": 24
+    },
+    {
+      "instrument_id": 78,
+      "name": "front.USDCHF-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 60,
+      "inserted": 24
+    },
+    {
+      "instrument_id": 79,
+      "name": "front.EURJPY-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 60,
+      "inserted": 23
+    },
+    {
+      "instrument_id": 80,
+      "name": "front.NZDUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 60,
+      "inserted": 23
+    },
+    {
+      "instrument_id": 81,
+      "name": "front.GBPUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 60,
+      "inserted": 23
+    },
+    {
+      "instrument_id": 84,
+      "name": "front.GBPJPY-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 60,
+      "inserted": 23
+    },
+    {
+      "instrument_id": 85,
+      "name": "front.USDJPY-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 60,
+      "inserted": 23
+    },
+    {
+      "instrument_id": 86,
+      "name": "front.AUDCAD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 23
+    },
+    {
+      "instrument_id": 308,
+      "name": "front.AVGO:US",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 808,
+      "name": "front.SPY",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1205,
+      "name": "front.IWM",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1206,
+      "name": "front.GDX",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1210,
+      "name": "front.XLK",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1211,
+      "name": "front.XLE",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1212,
+      "name": "front.XLU",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1214,
+      "name": "front.XLY",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1216,
+      "name": "front.SQQQ",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1218,
+      "name": "front.SMH",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1222,
+      "name": "front.DIA",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1223,
+      "name": "front.TLT",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1224,
+      "name": "front.SDS",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1380,
+      "name": "front.USDZAR-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 23
+    },
+    {
+      "instrument_id": 1381,
+      "name": "front.USDSGD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 23
+    },
+    {
+      "instrument_id": 1382,
+      "name": "front.USDHKD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 23
+    },
+    {
+      "instrument_id": 1383,
+      "name": "front.USDINR-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 60,
+      "inserted": 23
+    },
+    {
+      "instrument_id": 1470,
+      "name": "front.USSPX500:N",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1471,
+      "name": "front.USNDAQ100:N",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1472,
+      "name": "front.US30:N",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1473,
+      "name": "front.US2000:N",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1474,
+      "name": "front.SPAIN35:N",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1475,
+      "name": "front.UK100:N",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1476,
+      "name": "front.JAPAN225:N",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1477,
+      "name": "front.HONGKONG33:N",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1478,
+      "name": "front.GERMANY30:N",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1479,
+      "name": "front.FRANCE40:N",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1480,
+      "name": "front.EURO50:N",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1481,
+      "name": "front.AUS200:N",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1615,
+      "name": "front.ASMLa",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1857,
+      "name": "front.XAUUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 24
+    },
+    {
+      "instrument_id": 1858,
+      "name": "front.XAGUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 24
+    },
+    {
+      "instrument_id": 1859,
+      "name": "front.USOUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 24
+    },
+    {
+      "instrument_id": 1861,
+      "name": "front.EURUSD-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1862,
+      "name": "front.EURGBP-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1863,
+      "name": "front.XNGUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 23
+    },
+    {
+      "instrument_id": 1864,
+      "name": "front.EURJPY-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1865,
+      "name": "front.USDJPY-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1866,
+      "name": "front.GBPJPY-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1867,
+      "name": "front.GBPUSD-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1868,
+      "name": "front.AUDCAD-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1869,
+      "name": "front.AUDJPY-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1870,
+      "name": "front.AUDUSD-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1871,
+      "name": "front.CADCHF-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1872,
+      "name": "front.CADJPY-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1873,
+      "name": "front.CHFJPY-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1874,
+      "name": "front.EURAUD-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1875,
+      "name": "front.EURCAD-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1876,
+      "name": "front.EURCHF-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1877,
+      "name": "front.GBPAUD-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1878,
+      "name": "front.USDCAD-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1879,
+      "name": "front.USDCHF-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1880,
+      "name": "front.GBPNZD-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1881,
+      "name": "front.NZDCAD-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1882,
+      "name": "front.NZDJPY-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1883,
+      "name": "front.USDBRL-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1884,
+      "name": "front.AUDCHF-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1891,
+      "name": "front.USDTHB-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1896,
+      "name": "front.NZDUSD-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1897,
+      "name": "front.GBPCAD-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1898,
+      "name": "front.GBPCHF-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1900,
+      "name": "front.AUDNZD-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1901,
+      "name": "front.EURNZD-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1902,
+      "name": "front.CISCO-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1903,
+      "name": "front.CITI-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1904,
+      "name": "front.SNAP-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1905,
+      "name": "front.TESLA-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1906,
+      "name": "front.MCDON-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1907,
+      "name": "front.MORSTAN-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1908,
+      "name": "front.ALIBABA-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1909,
+      "name": "front.AMAZON-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1910,
+      "name": "front.APPLE-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1911,
+      "name": "front.BAIDU-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1912,
+      "name": "front.XAUUSD-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1913,
+      "name": "front.XAGUSD-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1914,
+      "name": "front.USOUSD-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1915,
+      "name": "front.UKOUSD-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1916,
+      "name": "front.BTCUSD-op",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 60,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 1918,
+      "name": "front.ETHUSD-op",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 60,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 1920,
+      "name": "front.TRXUSD-op",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 60,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 1921,
+      "name": "front.XRPUSD-op",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 60,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 1922,
+      "name": "front.COKE-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1923,
+      "name": "front.MSFT-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1924,
+      "name": "front.NIKE-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1925,
+      "name": "front.FACEBOOK-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1926,
+      "name": "front.GOOGLE-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1927,
+      "name": "front.GS-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1928,
+      "name": "front.INTEL-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1929,
+      "name": "front.JPM-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1930,
+      "name": "front.AIG-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1931,
+      "name": "front.UKOUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 1933,
+      "name": "front.GOOGLE-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 1935,
+      "name": "front.AMAZON-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 1936,
+      "name": "front.TESLA-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 1937,
+      "name": "front.FB-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 1938,
+      "name": "front.APPLE-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 1941,
+      "name": "front.ETHUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 1946,
+      "name": "front.IBIT",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 1971,
+      "name": "front.SP500-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 60,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 1972,
+      "name": "front.USNDAQ100-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 60,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 1973,
+      "name": "front.US30-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 60,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 1974,
+      "name": "front.CARDANO-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 1975,
+      "name": "front.SHIBUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 1976,
+      "name": "front.TRON-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 1977,
+      "name": "front.DOGECOIN-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 1978,
+      "name": "front.SOLUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2045,
+      "name": "front.FR40-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2046,
+      "name": "front.GER30-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2047,
+      "name": "front.UK100-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2048,
+      "name": "front.AUS200-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2049,
+      "name": "front.HK33-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 60,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2050,
+      "name": "front.EU50-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2051,
+      "name": "front.JP225-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2071,
+      "name": "front.XAU/XAG",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 2079,
+      "name": "front.US30/JP225-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2080,
+      "name": "front.US100/JP225-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2081,
+      "name": "front.US500/JP225-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2082,
+      "name": "front.AMZN/ALIBABA-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2083,
+      "name": "front.AMZN/EBAY-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2084,
+      "name": "front.NVDA/AMD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2085,
+      "name": "front.GOOGLE/MSFT-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2086,
+      "name": "front.XAU/XAG-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2087,
+      "name": "front.TESLA/FORD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2088,
+      "name": "front.MSFT/AAPL-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2089,
+      "name": "front.INTEL/IBM-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2090,
+      "name": "front.NFLX/AMZN-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2093,
+      "name": "front.GER30/UK100-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2094,
+      "name": "front.META/GOOGLE-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2097,
+      "name": "front.BIDU-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2098,
+      "name": "front.INTEL-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2099,
+      "name": "front.MSFT-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2100,
+      "name": "front.CITI-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2101,
+      "name": "front.COKE-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2102,
+      "name": "front.JPM-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2103,
+      "name": "front.MCDON-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2104,
+      "name": "front.MORSTAN-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2105,
+      "name": "front.NIKE-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2106,
+      "name": "front.ALIBABA-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2107,
+      "name": "front.XRPUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2108,
+      "name": "front.US2000-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2109,
+      "name": "front.AIG-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2110,
+      "name": "front.GS-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2111,
+      "name": "front.AUDUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2112,
+      "name": "front.USDCAD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2113,
+      "name": "front.AUDJPY-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2114,
+      "name": "front.GBPCAD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2115,
+      "name": "front.GBPCHF-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2116,
+      "name": "front.GBPAUD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2117,
+      "name": "front.EURCAD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2118,
+      "name": "front.CHFJPY-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2119,
+      "name": "front.CADCHF-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2120,
+      "name": "front.EURAUD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2121,
+      "name": "front.USDNOK-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2122,
+      "name": "front.EURNZD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2123,
+      "name": "front.USDSEK-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2124,
+      "name": "front.USDTRY-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2125,
+      "name": "front.SNAP-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2126,
+      "name": "front.LTCUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2127,
+      "name": "front.EOSUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2128,
+      "name": "front.USDPLN-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2129,
+      "name": "front.AUDCHF-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2130,
+      "name": "front.AUDNZD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2131,
+      "name": "front.EURCHF-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2132,
+      "name": "front.GBPNZD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2136,
+      "name": "front.CADJPY-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2137,
+      "name": "front.NZDCAD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2138,
+      "name": "front.NZDJPY-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2139,
+      "name": "front.ICPUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2140,
+      "name": "front.IMXUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2141,
+      "name": "front.JUPUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2143,
+      "name": "front.LINKUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2144,
+      "name": "front.WIFUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2145,
+      "name": "front.PEPEUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2146,
+      "name": "front.FLOKIUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2148,
+      "name": "front.BCHUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2149,
+      "name": "front.DOTUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2150,
+      "name": "front.ATOMUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2151,
+      "name": "front.INJUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2152,
+      "name": "front.SEIUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2153,
+      "name": "front.IOTAUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2155,
+      "name": "front.DASHUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2156,
+      "name": "front.ARBUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2157,
+      "name": "front.WLDUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2158,
+      "name": "front.ORDIUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2160,
+      "name": "front.PYTHUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2161,
+      "name": "front.RONINUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2162,
+      "name": "front.TIAUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2163,
+      "name": "front.MANAUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2164,
+      "name": "front.SANDUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2165,
+      "name": "front.GRTUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2166,
+      "name": "front.STXUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2167,
+      "name": "front.MATICUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2168,
+      "name": "front.NEARUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2181,
+      "name": "front.EURTHB-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2182,
+      "name": "front.USDTHB-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2183,
+      "name": "front.JPYTHB-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2186,
+      "name": "front.USDARS-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2188,
+      "name": "front.USDDOP-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2200,
+      "name": "front.CHFNOK-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2201,
+      "name": "front.NOKJPY-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2202,
+      "name": "front.NZDCHF-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2265,
+      "name": "front.TRUMPUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2267,
+      "name": "front.MELANIAUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2270,
+      "name": "front.BTCUSD-OTC-op",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2276,
+      "name": "front.ONDOUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 66,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2277,
+      "name": "front.DYDXUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2278,
+      "name": "front.ONYXCOINUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2279,
+      "name": "front.FARTCOINUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2280,
+      "name": "front.PENGUUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2286,
+      "name": "front.RAYDIUMUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2287,
+      "name": "front.SUIUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2288,
+      "name": "front.HBARUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2289,
+      "name": "front.FETUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2290,
+      "name": "front.RENDERUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2291,
+      "name": "front.TAOUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2298,
+      "name": "front.USDBRL-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2299,
+      "name": "front.USDCOP-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2300,
+      "name": "front.USDMXN-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2301,
+      "name": "front.PENUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2304,
+      "name": "front.LABUBUUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2311,
+      "name": "front.KLARNA-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2312,
+      "name": "front.FWONA-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2313,
+      "name": "front.PLTR-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2319,
+      "name": "front.MAGNIFICENT7-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2320,
+      "name": "front.AIRLINES-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2321,
+      "name": "front.CASINOS-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2322,
+      "name": "front.CANNABIS-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2323,
+      "name": "front.URANIUM-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2325,
+      "name": "front.DXY",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 2327,
+      "name": "front.XPTUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2328,
+      "name": "front.XPDUSD-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2331,
+      "name": "front.JXY",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 2332,
+      "name": "front.EXY",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 2333,
+      "name": "front.BXY",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 2334,
+      "name": "front.CXY",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 2335,
+      "name": "front.AXY",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 2402,
+      "name": "front.MU-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2403,
+      "name": "front.NVDA-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2404,
+      "name": "front.GEV-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2407,
+      "name": "front.SNDK-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 66,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2408,
+      "name": "front.WDC-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2409,
+      "name": "front.USDIDR-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2414,
+      "name": "front.COCOA-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2415,
+      "name": "front.COFFEE-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2416,
+      "name": "front.COTTON-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2417,
+      "name": "front.SUGAR-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2428,
+      "name": "front.ETHBTC-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 60,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2430,
+      "name": "front.LUNA-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2431,
+      "name": "front.USDSAR-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2432,
+      "name": "front.USDMYR-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2433,
+      "name": "front.USDAED-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2434,
+      "name": "front.USDVND-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2435,
+      "name": "front.USDNGN-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2436,
+      "name": "front.USDPHP-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2437,
+      "name": "front.USDBOB-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2438,
+      "name": "front.USDCLP-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 22
+    },
+    {
+      "instrument_id": 2439,
+      "name": "front.USDBDT-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2443,
+      "name": "front.SpaceX-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2444,
+      "name": "front.SpaceX-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 2448,
+      "name": "front.HYPE-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2451,
+      "name": "front.Anthropic-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2452,
+      "name": "front.OpenAI-OTC",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 65,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2455,
+      "name": "front.Nvidia-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 2456,
+      "name": "front.Magnificent7-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 2457,
+      "name": "front.Bitcoin/Gold-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 2458,
+      "name": "front.EURTHB-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 2461,
+      "name": "front.SPX/Gold",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 2504,
+      "name": "front.AI Power & Datacenter",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 2505,
+      "name": "front.US AI Semiconductors",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 2506,
+      "name": "front.Japanese AI",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 2507,
+      "name": "front.European AI",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 2508,
+      "name": "front.Luxury",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 2981,
+      "name": "front.Gold/BRL",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 2982,
+      "name": "front.Crude Oil Brent/BRL",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 2986,
+      "name": "front.Anthropic-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    },
+    {
+      "instrument_id": 2988,
+      "name": "front.SOLUSD-op",
+      "status": "OK",
+      "pages": 3,
+      "fetched": 1500,
+      "rejected": 0,
+      "outside_window": 60,
+      "inserted": 21
+    },
+    {
+      "instrument_id": 2989,
+      "name": "front.AMD-op",
+      "status": "OK",
+      "pages": 1,
+      "fetched": 500,
+      "rejected": 0,
+      "outside_window": 500,
+      "inserted": 0
+    }
+  ]
+}

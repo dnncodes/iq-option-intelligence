@@ -40,6 +40,7 @@ from app.evaluation.multiplicity import (
 )
 from app.evaluation.outcomes import Labelled as Result
 from app.evaluation.outcomes import Outcome, Signal
+from app.evaluation.replay import SOURCE_PARAMS, strategy_1_signals
 from app.evaluation.stats import Summary, summarise, wilson_interval
 
 ALPHA = 0.05  # family-wise error rate for admission
@@ -72,28 +73,55 @@ class SymbolData:
     cutoff: int
     embargo_start: int
     hits: list[Hit] = field(default_factory=list)
+    labels: dict[Hit, dict[int, Outcome]] = field(default_factory=dict)  # memo, see _label
+
+
+def shared_window(conn: sqlite3.Connection, instrument_ids: list[int]) -> tuple[int, int] | None:
+    """Earliest and latest stored minute across ALL the given symbols (epoch seconds).
+
+    One calendar window for every symbol: a per-symbol window would let one symbol's test period
+    overlap another symbol's training period in calendar time, which leaks information.
+    """
+    if not instrument_ids:
+        return None
+    marks = ",".join("?" * len(instrument_ids))
+    # Only "?" placeholders are interpolated; every value is bound as a parameter.
+    query = f"SELECT MIN(from_ts), MAX(from_ts) FROM candles_history WHERE size = ? AND instrument_id IN ({marks})"  # noqa: S608, E501
+    lo, hi = conn.execute(
+        query,
+        (MINUTE, *instrument_ids),
+    ).fetchone()
+    if lo is None:
+        return None
+    return int(lo), int(hi)
 
 
 def _symbol_data(conn: sqlite3.Connection, instrument_id: int,
-                 strategies: tuple[str, ...]) -> SymbolData | None:
+                 strategies: tuple[str, ...], window: tuple[int, int]) -> SymbolData | None:
     candles = load_candles(conn, instrument_id)
     if not candles:
         return None
     opens = {int(c.open_time.timestamp()): c.open for c in candles}
     closes = {int(c.open_time.timestamp()): c.close for c in candles}
-    first = int(min(c.open_time for c in candles).timestamp())
-    last = int(max(c.open_time for c in candles).timestamp())
+    first, last = window
     cutoff = first + int((last - first) * QUALITY.train_fraction)
     data = SymbolData(instrument_id, opens, closes, cutoff, cutoff + QUALITY.embargo_seconds)
     for strategy in strategies:
+        if strategy == STRATEGY_1:
+            for run in contiguous_runs(candles):
+                for sig in strategy_1_signals(run, SOURCE_PARAMS):
+                    decision_open = sig.second - (MINUTE - 1)
+                    data.hits.append(Hit(f"{strategy}.signal", decision_open, sig.direction))
+            continue
         module: ModuleType = MODULES[strategy]
-        events = set(getattr(module, "EVENT_FAMILIES", ()))
+        # Event-only families have no direction; non-source families are not from the source.
+        excluded = set(getattr(module, "EVENT_FAMILIES", ()))
         for run in contiguous_runs(candles):
             bars, times = _bars(run)
             if len(bars) < module.MIN_BARS:
                 continue
             for family, hits in module.evaluate(bars, times).items():
-                if family in events:
+                if family in excluded:
                     continue
                 for index, direction in hits:
                     if direction.value in ("BUY", "SELL"):
@@ -102,10 +130,15 @@ def _symbol_data(conn: sqlite3.Connection, instrument_id: int,
 
 
 def _label(data: SymbolData, hit: Hit) -> dict[int, Outcome]:
+    """Outcome of one hit at every expiry. Memoised: the same hit is labelled once per run."""
+    cached = data.labels.get(hit)
+    if cached is not None:
+        return cached
     out: dict[int, Outcome] = {}
     for m in EXPIRY_MINUTES:
         sig = Signal(hit.decision_open + MINUTE - 1, hit.direction)
         out[m] = label_minutes(sig, hit.decision_open, data.opens, data.closes, m).outcome
+    data.labels[hit] = out
     return out
 
 
@@ -239,22 +272,41 @@ def per_family_test(
     return result
 
 
-DEFAULT_STRATEGIES = ("strategy_3", "strategy_4", "strategy_5", "strategy_6", "strategy_7")
+STRATEGY_1 = "strategy_1"
+# Strategy 1 uses the source defaults only (SOURCE_PARAMS), never tuned on this data.
+# Strategy 2 is not evaluated: its averages list is missing from the source (BLOCKED).
+DEFAULT_STRATEGIES = (STRATEGY_1, "strategy_3", "strategy_4", "strategy_5", "strategy_6",
+                      "strategy_7", "strategy_2_proposed")
+# Strategy 2 is BLOCKED in the owner's source (averages list missing). Its PROPOSED variant
+# (EMA averages on the source periods) is evaluated as strategy_2_proposed, and labelled as such.
+BLOCKED_STRATEGIES = {"strategy_2": "averages list missing from the source; proposed variant "
+                                    "evaluated as strategy_2_proposed"}
+PROPOSED_STRATEGIES = ("strategy_2_proposed",)
+PROPOSED_FAMILY_SUFFIXES = ("td_reversal_sell", "td_reversal_buy")
+
+
+def is_proposed(family: str) -> bool:
+    """True for any family built on a proposal that is not the owner's source."""
+    strategy = family.split(".", 1)[0]
+    return strategy in PROPOSED_STRATEGIES or family.endswith(PROPOSED_FAMILY_SUFFIXES)
 
 
 def run(conn: sqlite3.Connection, instrument_ids: list[int],
         strategies: tuple[str, ...] = DEFAULT_STRATEGIES) -> dict[str, object]:
+    window = shared_window(conn, instrument_ids)
     datasets = []
-    for iid in instrument_ids:
-        d = _symbol_data(conn, iid, strategies)
-        if d is not None:
-            datasets.append(d)
+    if window is not None:
+        for iid in instrument_ids:
+            d = _symbol_data(conn, iid, strategies, window)
+            if d is not None:
+                datasets.append(d)
     stats = train_stats(datasets)
     admitted = select(stats)
     combined, emitted, conflicts = combined_test(datasets, admitted)
     correction = correction_report(stats)
     families = sorted({h.family for d in datasets for h in d.hits})
     return {
+        "datasets": datasets,
         "symbols": len(datasets),
         "train_stats": stats,
         "admitted": admitted,

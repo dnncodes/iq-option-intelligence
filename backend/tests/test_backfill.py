@@ -1,7 +1,10 @@
 import sqlite3
 
+import pytest
+
 from app.market.backfill import (
     candle_ts,
+    candles_from_reply,
     in_window,
     next_cursor,
     parse_history_candles,
@@ -120,3 +123,29 @@ def test_in_window_drops_rows_older_than_the_requested_start():
     rows = [(1861, 60, T - 60, 1.0, 1.2, 0.9, 1.1, 5.0), (1861, 60, T, 1.0, 1.2, 0.9, 1.1, 5.0)]
     kept = in_window(rows, start_ts=T)
     assert [r[2] for r in kept] == [T]
+
+
+def test_reply_for_the_request_returns_its_candles():
+    raw = '{"name": "candles", "request_id": "bf1", "msg": {"candles": [{"from": 1}]}}'
+    assert candles_from_reply(raw, "bf1") == [{"from": 1}]
+
+
+def test_non_json_frame_is_skipped_not_fatal():
+    assert candles_from_reply("not json {", "bf1") is None
+    assert candles_from_reply(b"\xff\xfe", "bf1") is None
+
+
+def test_reply_to_another_request_is_skipped():
+    raw = '{"name": "candles", "request_id": "bf2", "msg": {"candles": []}}'
+    assert candles_from_reply(raw, "bf1") is None
+
+
+def test_other_message_names_are_skipped():
+    assert candles_from_reply('{"name": "timeSync", "msg": 1}', "bf1") is None
+    assert candles_from_reply("[1, 2, 3]", "bf1") is None
+
+
+def test_malformed_body_for_the_request_is_a_protocol_error():
+    raw = '{"name": "candles", "request_id": "bf1", "msg": "oops"}'
+    with pytest.raises(ValueError):
+        candles_from_reply(raw, "bf1")

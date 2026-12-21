@@ -18,21 +18,30 @@ import asyncio
 import json
 import logging
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from typing import TypeVar
 
 import websockets
 from websockets.exceptions import ConnectionClosed
 
 from app.logging_setup import register_secret
 from app.market.candles import SecondBar, SecondBarStore, parse_candle_frame
-from app.market.reconnect import BackoffPolicy, CircuitBreaker, CircuitState
+from app.market.reconnect import (
+    BackoffPolicy,
+    CircuitBreaker,
+    CircuitState,
+    record_session_end,
+)
 
 log = logging.getLogger(__name__)
+
+T = TypeVar("T")
 
 ORIGIN = "https://iqoption.com"
 PROTOCOL = 3
 CATALOGUE_SECTIONS = ("binary", "turbo", "blitz")
+CATALOGUE_TIMEOUT = 30.0
 
 
 class AuthenticationError(Exception):
@@ -113,6 +122,46 @@ def parse_catalogue(msg: dict) -> list[CatalogueEntry]:
     return sorted(found.values(), key=lambda e: e.active_id)
 
 
+async def wait_for_reply(ws, accept: Callable[[str | bytes], T | None], timeout: float,
+                         what: str) -> T:
+    """Return the first frame that `accept` turns into a value, within one overall deadline.
+
+    `accept` receives the raw frame and returns None for frames that are not its reply, which
+    are skipped. A deadline for the whole wait, not per frame, means unrelated traffic cannot
+    keep the wait alive forever.
+    """
+    deadline = time.monotonic() + timeout
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError(f"no {what} reply")
+        try:
+            raw = await asyncio.wait_for(ws.recv(), remaining)
+        except TimeoutError:
+            raise TimeoutError(f"no {what} reply") from None
+        found = accept(raw)
+        if found is not None:
+            return found
+
+
+def initialization_from_reply(raw: str | bytes) -> list[CatalogueEntry] | None:
+    """The catalogue if `raw` is an `initialization-data` frame, otherwise None.
+
+    Non-JSON frames and other message names are skipped. A reply whose body is not an object
+    raises ValueError.
+    """
+    try:
+        obj = json.loads(raw)
+    except ValueError:
+        return None
+    if not isinstance(obj, dict) or obj.get("name") != "initialization-data":
+        return None
+    msg = obj.get("msg")
+    if not isinstance(msg, dict):
+        raise ValueError("malformed initialization-data reply")
+    return parse_catalogue(msg)
+
+
 async def fetch_catalogue(endpoint: str, ssid: str) -> list[CatalogueEntry]:
     """One-off request for the instrument catalogue."""
     ws = await open_authenticated(endpoint, ssid)
@@ -127,10 +176,8 @@ async def fetch_catalogue(endpoint: str, ssid: str) -> list[CatalogueEntry]:
                 }
             )
         )
-        while True:
-            obj = json.loads(await asyncio.wait_for(ws.recv(), 30))
-            if obj.get("name") == "initialization-data":
-                return parse_catalogue(obj["msg"])
+        return await wait_for_reply(ws, initialization_from_reply, CATALOGUE_TIMEOUT,
+                                    "initialization-data")
     finally:
         await ws.close()
 
@@ -146,6 +193,7 @@ class IQLiveAdapter:
         backoff: BackoffPolicy | None = None,
         breaker: CircuitBreaker | None = None,
         stall_seconds: float = 15.0,
+        healthy_seconds: float = 60.0,
         store_seconds: int = 600,
         max_queue: int = 5000,
     ) -> None:
@@ -161,7 +209,9 @@ class IQLiveAdapter:
         self._backoff = backoff or BackoffPolicy()
         self._breaker = breaker or CircuitBreaker(max_failures=8)
         self._stall = stall_seconds
+        self._healthy = healthy_seconds
         self._reached_live = False
+        self._live_since = 0.0
         self._last_candle_at = 0.0
         self._stop = asyncio.Event()
         self.stores: dict[int, SecondBarStore] = {i: SecondBarStore(store_seconds) for i in ids}
@@ -196,11 +246,8 @@ class IQLiveAdapter:
             except Exception:
                 # Last resort: never let an unexpected error end a long run silently.
                 log.exception("unexpected feed error; reconnecting")
-            if self._reached_live:
-                self._breaker.record_success()
-                attempt = 0
-            else:
-                self._breaker.record_failure()
+            live_seconds = time.monotonic() - self._live_since if self._reached_live else 0.0
+            attempt = record_session_end(self._breaker, attempt, live_seconds, self._healthy)
             if self._breaker.state == CircuitState.OPEN:
                 self.state = AdapterState.CIRCUIT_OPEN
                 log.error("circuit open after repeated failures")
@@ -234,6 +281,7 @@ class IQLiveAdapter:
                 )
             self.state = AdapterState.LIVE
             self._reached_live = True
+            self._live_since = time.monotonic()
             self._last_candle_at = time.monotonic()
             while not self._stop.is_set():
                 try:

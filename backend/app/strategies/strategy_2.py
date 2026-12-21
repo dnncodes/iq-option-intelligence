@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import cached_property
 
 from app.contracts.models import Direction
 
@@ -67,7 +68,7 @@ class Indicators:
     macd: Sequence[float | None]
     signal: Sequence[float | None]
 
-    @property
+    @cached_property
     def histo(self) -> list[float | None]:
         """Histogram = MACD - signal, as in the source (`histo = macd - signal`)."""
         pairs = zip(self.macd, self.signal, strict=True)

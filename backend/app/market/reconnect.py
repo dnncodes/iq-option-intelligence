@@ -33,6 +33,22 @@ class BackoffPolicy:
         return self.rng.uniform(0.0, ceiling)
 
 
+def record_session_end(breaker: CircuitBreaker, attempt: int, live_seconds: float,
+                       healthy_seconds: float) -> int:
+    """Update the breaker when a feed session ends; return the attempt to back off from.
+
+    A session counts as healthy only if it stayed live for `healthy_seconds`. A session that
+    connected and then dropped quickly is a failure, so the backoff keeps growing and the breaker
+    can open on a flapping provider. Before this rule, any session that had reached live reset
+    both, so a feed that flapped every few seconds was retried about once a second forever.
+    """
+    if live_seconds >= healthy_seconds:
+        breaker.record_success()
+        return 0
+    breaker.record_failure()
+    return attempt
+
+
 class CircuitState:
     CLOSED = "CLOSED"
     OPEN = "OPEN"
