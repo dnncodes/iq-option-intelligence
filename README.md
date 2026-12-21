@@ -45,6 +45,21 @@ npm run dev
 
 Open http://localhost:5173. The dev server proxies `/api` to the backend on 127.0.0.1:8000.
 
+## Pages
+
+The frontend has two pages, switched by the URL hash:
+
+- **Dashboard** (`#/`): the most active assets of the last scan (not a payout ranking), live strategy
+  results for the selected asset, the emitter's slot status and
+  last candidate with its training and held-out evidence, the agreement gauge, and the reasons a
+  candidate is not a signal to act on.
+- **History** (`#/history`): signals that were emitted and how they resolved, summary figures, and a
+  martingale ladder planner. Live trading is locked and automation is off.
+
+Neither page invents a value. A figure the backend cannot supply (payouts, paper balance, P&L,
+profit factor, drawdown, a win rate below 200 decided trades) shows "—" with the reason. The pages
+read `GET /api/dashboard`, `/api/performance`, `/api/emitted` and `/api/history`, all read-only.
+
 ## Configuration
 
 Copy `.env.example` to `.env` and fill it in locally. `.env` is git-ignored. Secrets are never

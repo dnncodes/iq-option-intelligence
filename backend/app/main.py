@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import sqlite3
 import time
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query
@@ -20,8 +22,12 @@ from app.dashboard import (
     build_dashboard,
     cached_history_summary,
     expiration_seconds,
+    feed_status,
     open_readonly,
 )
+from app.emitted import DEFAULT_PATH as EMITTED_PATH
+from app.emitted import read_emitted
+from app.history import MAX_LIMIT, read_history
 from app.logging_setup import configure_logging, register_secret
 from app.market.catalogue_sync import read_instruments
 
@@ -34,8 +40,9 @@ def _open_or_503(database_url: str) -> sqlite3.Connection:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
-def create_app() -> FastAPI:
+def create_app(emitted_path: Path | None = None) -> FastAPI:
     settings = get_settings()
+    signal_file = emitted_path or EMITTED_PATH
     configure_logging(settings.log_level)
     for secret in (
         settings.iq_ssid,
@@ -112,6 +119,32 @@ def create_app() -> FastAPI:
                             "ties": s.ties, "unresolved": s.unresolved,
                             "win_rate": s.win_rate,
                             "interval": list(interval) if interval else None}}
+
+    @app.get("/api/emitted", tags=["market"])
+    def emitted() -> dict:
+        # The emitter's last output, labelled. Reads one file and the catalogue; no provider call.
+        conn = _open_or_503(settings.database_url)
+        try:
+            symbols = {int(r[0]): str(r[1]) for r in conn.execute(
+                "SELECT instrument_id, canonical_symbol FROM instruments")}
+        finally:
+            conn.close()
+        return read_emitted(signal_file, datetime.now(UTC), symbols)
+
+    @app.get("/api/history", tags=["market"])
+    def history(
+        asset: int = Query(default=1861, ge=1),
+        limit: int = Query(default=100, ge=1, le=MAX_LIMIT),
+        offset: int = Query(default=0, ge=0),
+    ) -> dict:
+        # Signals that were emitted and how they resolved, with the feed state for context.
+        conn = _open_or_503(settings.database_url)
+        try:
+            body = read_history(conn, limit, offset)
+            body["feed"] = feed_status(conn, asset, int(time.time()))
+        finally:
+            conn.close()
+        return body
 
     return app
 
