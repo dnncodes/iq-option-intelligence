@@ -272,6 +272,30 @@ describe('history page', () => {
   })
 })
 
+describe('strategy 1 evidence panel', () => {
+  const perf = (decided: number, wins: number) => () => json({
+    asset: 1861, expiration: '3m', strategy: 'strategy_1',
+    summary: { decided, wins, losses: decided - wins, ties: 0, unresolved: 0,
+      win_rate: decided ? wins / decided : null, interval: [0.207, 1] } })
+
+  it('shows no win rate or interval from a single decided trade', async () => {
+    mockApi({ '/api/performance': perf(1, 1) })
+    render(<App />)
+    const panel = (await screen.findByTestId('performance')).textContent ?? ''
+    expect(panel).toContain('1 decided trades')
+    expect(panel).toContain('Win rate withheld: 1 of 200')
+    expect(panel).not.toContain('%')
+  })
+
+  it('shows the rate with its interval once the floor is reached', async () => {
+    mockApi({ '/api/performance': perf(250, 130) })
+    render(<App />)
+    const panel = (await screen.findByTestId('performance')).textContent ?? ''
+    expect(panel).toContain('Observed win rate 52.0%')
+    expect(panel).not.toContain('withheld')
+  })
+})
+
 describe('clock skew', () => {
   it('warns when this computer\'s clock is behind the feed, and stays quiet otherwise', async () => {
     const skewed = dashboard()
