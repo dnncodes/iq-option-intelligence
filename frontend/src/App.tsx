@@ -24,7 +24,7 @@ export default function App() {
   useEffect(() => {
     const c = new AbortController()
     fetchInstruments(c.signal)
-      .then((list) => setAssets(list.filter((i) => i.enabled === 1 && i.is_suspended === 0)))
+      .then((list) => setAssets(list))
       .catch((e: unknown) => { if (!c.signal.aborted) setError(String(e)) })
     return () => c.abort()
   }, [])

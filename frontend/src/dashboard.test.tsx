@@ -5,6 +5,8 @@ import { fetchDashboard, fetchPerformance, type Dashboard } from './api/dashboar
 import { Header } from './dashboard/Header'
 import { StrategyGrid } from './dashboard/StrategyGrid'
 import { FinalSignalCard } from './dashboard/Summary'
+import { assetOptions } from './dashboard/Filters'
+import type { Instrument } from './api/instruments'
 
 afterEach(() => {
   cleanup()
@@ -142,5 +144,28 @@ describe('polling failures', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('asset options', () => {
+  const inst = (id: number, symbol: string, enabled: number): Instrument => ({
+    instrument_id: id, canonical_symbol: symbol, display_name: symbol, category: 'UNVERIFIED',
+    section: 'binary', enabled, is_suspended: 0, name_hint: null, last_status: null,
+    last_frames: null, last_scanned_at: null, last_distinct_closes: null,
+  })
+  const list = [inst(76, 'EURUSD-OTC', 1), inst(1861, 'EURUSD-op', 0)]
+
+  it('lists only enabled instruments when the selection is one of them', () => {
+    expect(assetOptions(list, 76).map((o) => o.id)).toEqual([76])
+  })
+
+  it('keeps a disabled selected asset visible and labels it', () => {
+    const opts = assetOptions(list, 1861)
+    expect(opts[0]).toEqual({ id: 1861, label: 'EURUSD-op (disabled in catalogue)' })
+    expect(opts.map((o) => o.id)).toEqual([1861, 76])
+  })
+
+  it('falls back to the id when the instrument list has not loaded', () => {
+    expect(assetOptions([], 1861)).toEqual([{ id: 1861, label: 'Asset 1861' }])
   })
 })
