@@ -11,6 +11,7 @@
     Logs are written to .run\logs\.
 
     -Emit re-runs the signal emitter every 6 hours. A run takes about 11 minutes and needs about 1 GB free, so on a small machine it can starve the recorder while it runs.
+    A disk guard starts with any engine and stops them all if a drive falls below 500 MB free.
     -Notify starts the Telegram notifier. It posts the live Strategy 1 signal and its result to
     the chat in .env when TELEGRAM_ENABLED=true, and is a dry run otherwise.
 
@@ -45,7 +46,8 @@ $webUrl      = if ($Production) { "http://127.0.0.1:8000/" } else { "http://loca
 function Stop-Services {
     if (-not (Test-Path $pidFile)) { Write-Host "Nothing to stop."; return }
     $saved = Get-Content $pidFile -Raw | ConvertFrom-Json
-    foreach ($name in "notifier", "emitter", "recorder", "backend", "frontend") {
+    # The disk guard is last: it runs this script itself, so it stops everything before itself.
+foreach ($name in "notifier", "emitter", "recorder", "backend", "frontend", "guard") {
         $id = $saved.$name
         if (-not $id) { continue }
         # /T stops the whole process tree; /F forces it. A missing process is not an error.
@@ -156,6 +158,14 @@ if ($Notify) {
         -RedirectStandardError (Join-Path $logDir "notifier.err.log") `
         -WindowStyle Hidden -PassThru
     $state.notifier = $note.Id; Save-State
+}
+if ($Record -or $Emit -or $Notify) {
+    $guard = Start-Process -FilePath "powershell.exe" `
+        -ArgumentList "-NoProfile", "-File", (Join-Path $PSScriptRoot "disk-guard.ps1") `
+        -RedirectStandardOutput (Join-Path $logDir "disk-guard.out.log") `
+        -RedirectStandardError (Join-Path $logDir "disk-guard.err.log") `
+        -WindowStyle Hidden -PassThru
+    $state.guard = $guard.Id; Save-State
 }
 
 $apiReady = Wait-Until $apiUrl 30
