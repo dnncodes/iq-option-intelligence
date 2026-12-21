@@ -1,0 +1,40 @@
+{
+  "run_at": "2026-12-21T12:56:20.427507+00:00",
+  "days": 7.0,
+  "size_seconds": 60,
+  "symbols": 3,
+  "ok": 3,
+  "error": 0,
+  "results": [
+    {
+      "instrument_id": 1896,
+      "name": "front.NZDUSD-op",
+      "status": "OK",
+      "pages": 15,
+      "fetched": 7500,
+      "rejected": 0,
+      "outside_window": 301,
+      "inserted": 396
+    },
+    {
+      "instrument_id": 1935,
+      "name": "front.AMAZON-OTC",
+      "status": "OK",
+      "pages": 21,
+      "fetched": 10500,
+      "rejected": 0,
+      "outside_window": 455,
+      "inserted": 16
+    },
+    {
+      "instrument_id": 2079,
+      "name": "front.US30/JP225-OTC",
+      "status": "OK",
+      "pages": 21,
+      "fetched": 10500,
+      "rejected": 0,
+      "outside_window": 455,
+      "inserted": 14
+    }
+  ]
+}

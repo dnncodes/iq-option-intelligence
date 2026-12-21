@@ -1,6 +1,6 @@
 {
-  "generated_utc": "2026-12-20T14:09:00.266486+00:00",
-  "compute_seconds": 423.6,
+  "generated_utc": "2026-12-21T13:07:37.906213+00:00",
+  "compute_seconds": 672.8,
   "strategies_evaluated": [
     "strategy_1",
     "strategy_3",
@@ -21,32 +21,32 @@
     "td_reversal_buy"
   ],
   "signal": {
-    "family": "strategy_4.bear_down",
+    "family": "strategy_5.td_reversal_sell",
     "direction": "SELL",
-    "instrument_id": 2417,
-    "decision_candle_open_utc": "2026-12-20T13:34:00+00:00",
-    "decision_candle_age_minutes": 34.0,
+    "instrument_id": 2443,
+    "decision_candle_open_utc": "2026-12-21T12:51:00+00:00",
+    "decision_candle_age_minutes": 15.4,
     "stale": true,
     "expiry_minutes": 3,
     "passes_pass_mark": false,
-    "family_is_proposed": false,
+    "family_is_proposed": true,
     "training_rate_above_half": true,
     "training": {
-      "decided": 70115,
-      "wins": 35251,
-      "rate": 0.5028,
+      "decided": 18117,
+      "wins": 9122,
+      "rate": 0.5035,
       "wilson95": [
-        0.4991,
-        0.5065
+        0.4962,
+        0.5108
       ]
     },
     "held_out": {
-      "decided": 84048,
-      "wins": 41764,
-      "rate": 0.4969,
+      "decided": 21365,
+      "wins": 10922,
+      "rate": 0.5112,
       "wilson95": [
-        0.4935,
-        0.5003
+        0.5045,
+        0.5179
       ]
     },
     "holm_adjusted_p": 1.0,
