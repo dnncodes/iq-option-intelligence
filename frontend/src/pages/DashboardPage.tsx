@@ -17,6 +17,7 @@ import { Shell } from '../ui/Shell'
 const DEFAULT_ASSET = 1861
 const REFRESH_MS = 5000
 const EMITTER_REFRESH_MS = 30000
+const CLOCK_SKEW_WARN_SECONDS = 30
 
 export default function DashboardPage() {
   const [asset, setAsset] = useState(DEFAULT_ASSET)
@@ -60,6 +61,12 @@ export default function DashboardPage() {
         <p role="alert" className="banner" data-testid="stale-banner">
           The last bar is {dash.data.feed.age_seconds}s old (limit {dash.data.feed.stale_after_seconds}s).
           The recorder may be stopped. Signals below use the stored data only and may be out of date.
+        </p>
+      )}
+      {(dash.data?.feed.clock_skew_seconds ?? 0) > CLOCK_SKEW_WARN_SECONDS && (
+        <p role="alert" className="banner" data-testid="clock-banner">
+          This computer's clock is about {Math.round((dash.data?.feed.clock_skew_seconds ?? 0) / 60)} min
+          behind the data feed. Ages and expiry times on this page may be wrong. Sync the system clock.
         </p>
       )}
       {!dash.data && !error && <p className="muted">Loading dashboard...</p>}

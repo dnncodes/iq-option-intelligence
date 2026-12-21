@@ -59,7 +59,11 @@ plus `pip-audit` on every pull request.
 4. Fetch history (section 6), then run the emitter once so the dashboard has a current candidate.
 5. Run the API as a service (Windows service or scheduled task, or `systemd` on Linux) so it
    restarts after a reboot. Keep `LOG_LEVEL=INFO`.
-6. Rotate the IQ Option password and session id if either was ever pasted into chat or a shared
+6. **Keep the host clock synchronised** (NTP; on Windows run `w32tm /resync` from an elevated
+   prompt). Candle age, feed age and signal expiry are computed from the host clock. The
+   dashboard shows a warning when the newest bar is ahead of the host clock; the machine this was
+   developed on was found about 4 minutes slow.
+7. Rotate the IQ Option password and session id if either was ever pasted into chat or a shared
    file.
 
 ## 5. Telegram notifier

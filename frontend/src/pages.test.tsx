@@ -272,6 +272,21 @@ describe('history page', () => {
   })
 })
 
+describe('clock skew', () => {
+  it('warns when this computer\'s clock is behind the feed, and stays quiet otherwise', async () => {
+    const skewed = dashboard()
+    skewed.feed = { ...skewed.feed, clock_skew_seconds: 240 }
+    mockApi({ '/api/dashboard': () => json(skewed) })
+    render(<App />)
+    expect((await screen.findByTestId('clock-banner')).textContent).toContain('about 4 min behind')
+    cleanup()
+    mockApi()
+    render(<App />)
+    await screen.findByTestId('final-signal')
+    expect(screen.queryByTestId('clock-banner')).toBeNull()
+  })
+})
+
 describe('render errors', () => {
   it('shows a message and a reload button instead of a blank page', () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})

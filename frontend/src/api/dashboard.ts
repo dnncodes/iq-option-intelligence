@@ -30,6 +30,8 @@ export interface Dashboard {
     last_bar_at: string | null
     age_seconds: number | null
     stale_after_seconds: number
+    // Seconds this machine's clock is behind the newest bar. Absent from older servers.
+    clock_skew_seconds?: number
   }
   strategies: StrategyCard[]
   consensus: {
@@ -86,6 +88,7 @@ function isDashboard(v: unknown): v is Dashboard {
   return isObj(asset) && isNum(asset.active_id) &&
     isObj(feed) && typeof feed.state === 'string' && FEEDS.includes(feed.state) &&
     isNumOrNull(feed.age_seconds) && isNum(feed.stale_after_seconds) &&
+    (feed.clock_skew_seconds === undefined || isNum(feed.clock_skew_seconds)) &&
     Array.isArray(strategies) && strategies.length === 7 && strategies.every(isStrategy) &&
     isObj(consensus) && isNum(consensus.available) && isNum(consensus.threshold) &&
     isObj(fs) && isObj(fs.probability) &&
