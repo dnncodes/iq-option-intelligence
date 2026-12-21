@@ -5,6 +5,7 @@
 .DESCRIPTION
     Run the app:                 .\scripts\dev.ps1
     Run the app and record data: .\scripts\dev.ps1 -Record
+    Run the built app (one process, http://127.0.0.1:8000): .\scripts\dev.ps1 -Production
     Stop everything:             .\scripts\dev.ps1 -Stop
     Logs are written to .run\logs\.
 
@@ -19,6 +20,7 @@
 param(
     [switch]$Stop,
     [switch]$Record,
+    [switch]$Production,
     [switch]$NoBrowser
 )
 
@@ -31,7 +33,7 @@ $backendDir  = Join-Path $root "backend"
 $frontendDir = Join-Path $root "frontend"
 $python      = Join-Path $backendDir ".venv\Scripts\python.exe"
 $apiUrl      = "http://127.0.0.1:8000/api/health"
-$webUrl      = "http://localhost:5173/"
+$webUrl      = if ($Production) { "http://127.0.0.1:8000/" } else { "http://localhost:5173/" }
 
 function Stop-Services {
     if (-not (Test-Path $pidFile)) { Write-Host "Nothing to stop."; return }
@@ -90,14 +92,23 @@ $api = Start-Process -FilePath $python `
     -RedirectStandardError (Join-Path $logDir "backend.err.log") `
     -WindowStyle Hidden -PassThru
 
+# -Production serves the built frontend from the API itself, so no dev server is started.
 # npm.ps1 is blocked by the default PowerShell execution policy, so npm runs through cmd.
-$web = Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "npm run dev" `
+if ($Production -and -not (Test-Path (Join-Path $frontendDir "dist\index.html"))) {
+    Write-Host "No frontend build found. Building it once..."
+    Push-Location $frontendDir
+    & cmd.exe /c "npm run build"
+    Pop-Location
+    if (-not (Test-Path (Join-Path $frontendDir "dist\index.html"))) { throw "Frontend build failed." }
+}
+$web = if ($Production) { $null } else { Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "npm run dev" `
     -WorkingDirectory $frontendDir `
     -RedirectStandardOutput (Join-Path $logDir "frontend.log") `
     -RedirectStandardError (Join-Path $logDir "frontend.err.log") `
-    -WindowStyle Hidden -PassThru
+    -WindowStyle Hidden -PassThru }
 
-$state = @{ backend = $api.Id; frontend = $web.Id }
+$state = @{ backend = $api.Id }
+if ($web) { $state.frontend = $web.Id }
 if ($Record) {
     $rec = Start-Process -FilePath $python `
         -ArgumentList "-m", "app.recorder", "--health-interval", "300" `
@@ -110,7 +121,7 @@ if ($Record) {
 $state | ConvertTo-Json | Set-Content -Path $pidFile -Encoding utf8
 
 $apiReady = Wait-Until $apiUrl 30
-$webReady = Wait-Until $webUrl 60
+$webReady = if ($Production) { $apiReady } else { Wait-Until $webUrl 60 }
 
 Write-Host ""
 Write-Host ("Backend API   : {0}  ({1})" -f "http://127.0.0.1:8000", $(if ($apiReady) { "ready" } else { "NOT READY, see $logDir\backend.err.log" }))

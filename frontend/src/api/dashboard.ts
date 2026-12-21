@@ -1,3 +1,5 @@
+import { getJson, isNum, isNumOrNull, isObj, isStrOrNull } from './http'
+
 export type Timeframe = 'M1' | 'M5' | 'M15' | 'M30' | 'H1'
 export type Expiration = '1m' | '2m' | '3m' | '5m' | '10m' | '15m'
 export type StrategyStatus = 'AVAILABLE' | 'INSUFFICIENT_DATA' | 'NOT_IMPLEMENTED'
@@ -28,6 +30,8 @@ export interface Dashboard {
     last_bar_at: string | null
     age_seconds: number | null
     stale_after_seconds: number
+    // Seconds this machine's clock is behind the newest bar. Absent from older servers.
+    clock_skew_seconds?: number
   }
   strategies: StrategyCard[]
   consensus: {
@@ -68,10 +72,6 @@ export interface Performance {
   }
 }
 
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
-const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
-const isStrOrNull = (v: unknown) => v === null || typeof v === 'string'
-const isNumOrNull = (v: unknown) => v === null || isNum(v)
 const STATUSES = ['AVAILABLE', 'INSUFFICIENT_DATA', 'NOT_IMPLEMENTED']
 const FEEDS = ['LIVE', 'STALE', 'NO_DATA']
 
@@ -88,18 +88,13 @@ function isDashboard(v: unknown): v is Dashboard {
   return isObj(asset) && isNum(asset.active_id) &&
     isObj(feed) && typeof feed.state === 'string' && FEEDS.includes(feed.state) &&
     isNumOrNull(feed.age_seconds) && isNum(feed.stale_after_seconds) &&
+    (feed.clock_skew_seconds === undefined || isNum(feed.clock_skew_seconds)) &&
     Array.isArray(strategies) && strategies.length === 7 && strategies.every(isStrategy) &&
     isObj(consensus) && isNum(consensus.available) && isNum(consensus.threshold) &&
     isObj(fs) && isObj(fs.probability) &&
     isNumOrNull(fs.probability.value) && isStrOrNull(fs.probability.statistic) &&
     typeof fs.probability.reason === 'string' &&
     isObj(top) && Array.isArray(top.items) && typeof top.reason === 'string'
-}
-
-async function getJson(path: string, signal?: AbortSignal): Promise<unknown> {
-  const response = await fetch(path, { signal, headers: { Accept: 'application/json' } })
-  if (!response.ok) throw new Error(`HTTP ${response.status}`)
-  return response.json()
 }
 
 export async function fetchDashboard(

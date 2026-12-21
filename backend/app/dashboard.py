@@ -105,11 +105,14 @@ def feed_status(conn: sqlite3.Connection | None, active_id: int, now_epoch: int)
     last = _last_second(conn, active_id) if conn is not None else None
     if last is None:
         return {"state": "NO_DATA", "last_bar_at": None, "age_seconds": None,
-                "stale_after_seconds": FEED_STALE_SECONDS}
+                "stale_after_seconds": FEED_STALE_SECONDS, "clock_skew_seconds": 0}
     age = max(0, now_epoch - last)
     state = "LIVE" if age <= FEED_STALE_SECONDS else "STALE"
+    # A bar stamped in the future means this machine's clock is behind the feed. Ages and
+    # expiry times are computed from this clock, so the size of the lag is reported.
+    skew = max(0, last - now_epoch)
     return {"state": state, "last_bar_at": _iso(last), "age_seconds": age,
-            "stale_after_seconds": FEED_STALE_SECONDS}
+            "stale_after_seconds": FEED_STALE_SECONDS, "clock_skew_seconds": skew}
 
 
 def _iso(epoch: int) -> str:

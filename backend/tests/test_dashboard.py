@@ -238,3 +238,22 @@ def test_performance_endpoint_matches_direct_history_summary(tmp_path, monkeypat
     assert (s["decided"], s["wins"], s["losses"], s["ties"], s["unresolved"]) == (
         expected.decided, expected.wins, expected.losses, expected.ties, expected.unresolved)
     get_settings.cache_clear()
+
+
+def test_a_bar_stamped_in_the_future_reports_how_far_this_clock_is_behind(tmp_path):
+    from app.dashboard import feed_status
+
+    conn = seeded_db(tmp_path / "d.db", minutes=2)
+    last = T0 + 2 * 60 - 1
+    behind = feed_status(conn, ASSET, last - 240)
+    assert behind["clock_skew_seconds"] == 240 and behind["age_seconds"] == 0
+    assert behind["state"] == "LIVE"
+    on_time = feed_status(conn, ASSET, last + 5)
+    assert on_time["clock_skew_seconds"] == 0 and on_time["age_seconds"] == 5
+
+
+def test_no_data_reports_no_clock_skew(tmp_path):
+    from app.dashboard import feed_status
+
+    conn = seeded_db(tmp_path / "d.db", minutes=1)
+    assert feed_status(conn, 999999, T0)["clock_skew_seconds"] == 0
