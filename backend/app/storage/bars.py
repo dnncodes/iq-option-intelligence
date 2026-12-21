@@ -17,6 +17,9 @@ from app.storage.migrations import apply_migrations
 
 log = logging.getLogger(__name__)
 
+MAX_BUFFERED_BARS = 20_000  # about five and a half hours of one bar a second
+RETRY_SECONDS = 2.0
+
 _UPSERT = """
 INSERT INTO second_bars (instrument_id, second, open, high, low, close, volume, phase)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -90,13 +93,25 @@ async def persist_bars(
     written = 0
     buffer: list[SecondBar] = []
     last_flush = time.monotonic()
+    retry_at = 0.0
 
     def flush() -> None:
-        nonlocal written, buffer, last_flush
-        if buffer:
+        nonlocal written, buffer, last_flush, retry_at
+        last_flush = time.monotonic()
+        if not buffer or last_flush < retry_at:
+            return
+        try:
             written += repo.upsert_many(buffer)
             buffer = []
-        last_flush = time.monotonic()
+        except sqlite3.Error:
+            # A lock held by another process must never end the writer: keep the bars and
+            # retry on the next pass. The buffer is capped so a long outage cannot exhaust
+            # memory; the oldest bars are dropped first and counted in the log.
+            retry_at = time.monotonic() + RETRY_SECONDS
+            log.warning("could not store %d bars, will retry", len(buffer), exc_info=True)
+            if len(buffer) > MAX_BUFFERED_BARS:
+                log.error("dropping %d oldest unstored bars", len(buffer) - MAX_BUFFERED_BARS)
+                buffer = buffer[-MAX_BUFFERED_BARS:]
 
     while not stop.is_set():
         try:

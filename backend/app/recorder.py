@@ -66,7 +66,10 @@ async def record(seconds: float | None, health_interval: float = 300.0) -> int:
         [EUR_USD.active_id],
         enabled=settings.market_data_enabled,
     )
-    conn = sqlite3.connect(str(_db_path(settings.database_url)), isolation_level=None)
+    conn = sqlite3.connect(str(_db_path(settings.database_url)), isolation_level=None, timeout=30)
+    # WAL lets the API, the notifier and the emitter read while this process writes. In the
+    # default journal mode a long read (an emitter run) blocks every write.
+    conn.execute("PRAGMA journal_mode=WAL")
     repo = SecondBarRepository(conn)
     stop = asyncio.Event()
     runner = asyncio.create_task(adapter.run())
@@ -75,9 +78,12 @@ async def record(seconds: float | None, health_interval: float = 300.0) -> int:
     try:
         # Wait for the time limit, or for the feed to end on its own (auth failure,
         # open circuit), so a dead feed is not left running silently.
-        await asyncio.wait({runner}, timeout=seconds)
+        await asyncio.wait({runner, writer}, timeout=seconds, return_when=asyncio.FIRST_COMPLETED)
         if runner.done():
             log.error("feed ended before the time limit: state=%s", adapter.state)
+        if writer.done():
+            # Never carry on receiving bars that nothing is storing.
+            log.error("storage writer stopped unexpectedly: %r", writer.exception())
     except asyncio.CancelledError:
         pass
     finally:
