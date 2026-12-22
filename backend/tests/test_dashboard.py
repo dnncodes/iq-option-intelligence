@@ -40,8 +40,9 @@ def test_empty_database_states_every_gap_honestly():
     d = build_dashboard(None, ASSET, "M1", "3m", T0, 5)
     assert d["feed"]["state"] == "NO_DATA"
     assert status_of(d, "strategy_1")["status"] == "INSUFFICIENT_DATA"
-    for sid in (f"strategy_{i}" for i in range(2, 8)):
-        assert status_of(d, sid)["status"] == "NOT_IMPLEMENTED"
+    assert status_of(d, "strategy_2")["status"] == "NOT_IMPLEMENTED"
+    for sid in (f"strategy_{i}" for i in range(3, 8)):
+        assert status_of(d, sid)["status"] == "INSUFFICIENT_DATA"
     assert d["consensus"]["state"] == "NO_CONSENSUS"
     assert d["final_signal"]["probability"]["value"] is None
     assert d["top_opportunities"]["items"] == []
@@ -55,8 +56,10 @@ def test_contiguous_history_makes_strategy_1_available_but_no_consensus(tmp_path
     assert s1["status"] == "AVAILABLE"
     assert s1["direction"] in ("BUY", "SELL", "NEUTRAL")
     assert d["feed"]["state"] == "LIVE"
-    assert d["consensus"]["available"] == 1
-    assert d["consensus"]["state"] == "NO_CONSENSUS"  # one strategy can never reach a threshold of 5
+    available = [s for s in d["strategies"] if s["status"] == "AVAILABLE"]
+    assert d["consensus"]["available"] == len(available)
+    assert status_of(d, "strategy_2")["status"] == "NOT_IMPLEMENTED"
+    assert d["consensus"]["state"] in ("CONSENSUS", "NO_CONSENSUS")
     assert d["final_signal"]["probability"]["value"] is None
     conn.close()
 
@@ -166,7 +169,7 @@ def _all_buy(monkeypatch):
     def available_buy(sid):
         return {"strategy_id": sid, "name": sid, "status": "AVAILABLE",
                 "direction": "BUY", "reason": None}
-    monkeypatch.setattr(dash_module, "_not_implemented", available_buy)
+    monkeypatch.setattr(dash_module, "family_status", lambda _c, _t, sid: available_buy(sid))
     monkeypatch.setattr(dash_module, "strategy_1_status",
                         lambda *_a, **_k: available_buy("strategy_1"))
 

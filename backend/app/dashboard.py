@@ -23,6 +23,7 @@ from app.evaluation.defaults import QUALITY
 from app.evaluation.replay import history_summary
 from app.evaluation.stats import Summary
 from app.market.candles import SecondBar, SecondBarStore, aggregate
+from app.strategies.live import LIVE_MODULES, last_minute_direction
 from app.strategies.strategy_1 import Strategy1Template
 
 STRATEGY_IDS = tuple(f"strategy_{i}" for i in range(1, 8))
@@ -152,10 +153,48 @@ def strategy_1_status(conn: sqlite3.Connection | None, active_id: int,
     return {**base, "status": STATUS_INSUFFICIENT, "reason": reason}
 
 
+STRATEGY_2_REASON = ("not implemented: the averages list was never supplied "
+                     "(see docs/strategies/strategy_2.md)")
+LIVE_MINUTES = 90  # history read for the families; the longest rule needs 22 minutes
+
+
+def _minute_candles(conn: sqlite3.Connection, active_id: int) -> list[Candle]:
+    """One-minute candles built from stored seconds, ending at the latest second."""
+    last = _last_second(conn, active_id)
+    if last is None:
+        return []
+    bars = _bars_since(conn, active_id, last - LIVE_MINUTES * 60 - 60)
+    store = SecondBarStore(max_seconds=len(bars) + 10)
+    for b in bars:
+        store.add(b)
+    return aggregate(store, active_id, "M1", last + 1)
+
+
+def family_status(candles: Sequence[Candle] | None, timeframe: str,
+                  strategy_id: str) -> dict[str, Any]:
+    """A family strategy's status on the latest closed minute. Rules are written per minute.
+
+    `candles` is the minute history built once per request, shared by all five families.
+    """
+    base = {"strategy_id": strategy_id, "name": STRATEGY_NAMES[strategy_id],
+            "direction": None, "reason": None}
+    if timeframe != "M1":
+        return {**base, "status": STATUS_INSUFFICIENT,
+                "reason": "defined on one-minute candles; select M1"}
+    if not candles:
+        return {**base, "status": STATUS_INSUFFICIENT, "reason": "no stored bars yet"}
+    view = last_minute_direction(candles, strategy_id)
+    if view.status == "AVAILABLE":
+        return {**base, "status": STATUS_AVAILABLE, "direction": view.direction,
+                "reason": view.reason}
+    return {**base, "status": STATUS_INSUFFICIENT, "reason": view.reason}
+
+
 def _not_implemented(strategy_id: str) -> dict[str, Any]:
+    reason = STRATEGY_2_REASON if strategy_id == "strategy_2" else \
+        "report only; no template loaded (see docs/strategies)"
     return {"strategy_id": strategy_id, "name": STRATEGY_NAMES[strategy_id],
-            "status": STATUS_NOT_IMPLEMENTED, "direction": None,
-            "reason": "report only; no template loaded (see docs/strategies)"}
+            "status": STATUS_NOT_IMPLEMENTED, "direction": None, "reason": reason}
 
 
 def consensus(strategies: Sequence[dict[str, Any]], threshold: int) -> dict[str, Any]:
@@ -223,7 +262,12 @@ def build_dashboard(conn: sqlite3.Connection | None, active_id: int, timeframe: 
         raise ValueError(f"unsupported timeframe {timeframe!r}")
     feed = feed_status(conn, active_id, now_epoch)
     s1 = strategy_1_status(conn, active_id, timeframe)
-    strategies = [s1] + [_not_implemented(sid) for sid in STRATEGY_IDS[1:]]
+    minute_history = _minute_candles(conn, active_id) if conn is not None else []
+    strategies = [s1] + [
+        family_status(minute_history, timeframe, sid) if sid in LIVE_MODULES
+        else _not_implemented(sid)
+        for sid in STRATEGY_IDS[1:]
+    ]
     agreement = consensus(strategies, threshold)
     # A consensus built on bars that stopped arriving is not a current signal.
     live = feed["state"] == "LIVE"
