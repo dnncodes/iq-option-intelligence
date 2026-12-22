@@ -60,7 +60,8 @@ def test_damaged_file_is_reported_not_raised(tmp_path):
 def test_slots_follow_the_emitters_own_lists():
     slots = {s["strategy_id"]: s for s in slot_states(emitter_payload(NOW))}
     assert slots["strategy_1"]["state"] == "IN_EMITTER"
-    assert slots["strategy_2"]["state"] == "PROPOSED_ONLY"
+    assert slots["strategy_2"]["state"] == "BLOCKED"
+    assert slots["strategy_2"]["reason"] == "not evaluated by the emitter"
     assert slots["strategy_2"]["reason"] == "not evaluated by the emitter"
     assert slots["strategy_5"]["state"] == "NOT_EVALUATED"
     assert len(slots) == 7

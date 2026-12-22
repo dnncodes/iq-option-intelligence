@@ -28,6 +28,7 @@ DEFAULT_PATH = REPO_ROOT / "docs" / "signals" / "latest-signal.json"
 # (evaluation.emit.MAX_SIGNAL_AGE_MINUTES) so the page and the file never disagree.
 STALE_AFTER_MINUTES = 15.0
 
+LIVE_STRATEGY_2 = "strategy_2"
 SLOT_IN_EMITTER = "IN_EMITTER"
 SLOT_PROPOSED_ONLY = "PROPOSED_ONLY"
 SLOT_BLOCKED = "BLOCKED"
@@ -51,7 +52,11 @@ def slot_states(payload: dict[str, Any]) -> list[dict[str, Any]]:
     slots = []
     for sid in STRATEGY_IDS:
         reason = None
-        if f"{sid}_proposed" in evaluated and sid in blocked:
+        if sid == LIVE_STRATEGY_2 and sid in blocked:
+            # Strategy 2 is FIBO REI DAS BINARIAS on the dashboard. The emitter's legacy EMA
+            # variant may still be evaluated for history, but it is not the live slot.
+            state, reason = SLOT_BLOCKED, blocked[sid]
+        elif f"{sid}_proposed" in evaluated and sid in blocked:
             state, reason = SLOT_PROPOSED_ONLY, blocked[sid]
         elif sid in blocked:
             state, reason = SLOT_BLOCKED, blocked[sid]
