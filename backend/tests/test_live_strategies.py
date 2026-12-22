@@ -105,3 +105,14 @@ def test_real_module_runs_on_contiguous_candles_without_error():
     for sid in LIVE_MODULES:
         view = last_minute_direction(_candles(120), sid)
         assert view.status in ("AVAILABLE", "INSUFFICIENT_DATA")
+
+
+def test_a_partial_minute_is_never_evaluated(fake):
+    # The BUY the rule raises on the fifth minute must not count: that minute is only partly built.
+    sid = fake(_fake({"a": [(4, Direction.BUY)]}))
+    candles = _candles(5)
+    partial = candles[-1].model_copy(update={"is_complete": False})
+    view = last_minute_direction(candles[:-1] + [partial], sid)
+    assert view.status == "AVAILABLE"
+    assert view.direction == "NEUTRAL"
+    assert view.fired == ()

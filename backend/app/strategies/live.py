@@ -7,6 +7,7 @@ Rules, each deliberate:
 - PROPOSED families (strategy_5 td_reversal_*) are never counted: they are not admitted.
 - A family that fires BUY and another that fires SELL on the same minute is a conflict, which
   gives NEUTRAL. The platform does not pick a side for the user.
+- Minutes with missing seconds are excluded: a partial minute is never evaluated.
 - Too little contiguous history gives INSUFFICIENT_DATA with the number of minutes needed. A gap
   is never bridged.
 """
@@ -41,7 +42,9 @@ class LiveView:
 
 def last_minute_direction(candles: Sequence[Candle], strategy_id: str) -> LiveView:
     module = LIVE_MODULES[strategy_id]
-    runs = contiguous_runs(candles)
+    # A minute built from only some of its seconds is not a candle the rules may read.
+    complete = [c for c in candles if c.is_complete]
+    runs = contiguous_runs(complete)
     run = runs[-1] if runs else []
     if len(run) < module.MIN_BARS:
         return LiveView("INSUFFICIENT_DATA", None,
