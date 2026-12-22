@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { dashboard, emittedOk, entry, history, json, strategies } from '../testing/fixtures'
+import { dashboard, emittedOk, entry, history, json, paperReport, strategies } from '../testing/fixtures'
 import { fetchDashboard, fetchPerformance, type Dashboard } from './dashboard'
 import { fetchEmitted } from './emitted'
 import { fetchHistory } from './history'
+import { parsePaper } from './paper'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -77,5 +78,25 @@ describe('history client', () => {
   ])('rejects %s', async (_name, body) => {
     stub(body)
     await expect(fetchHistory(params)).rejects.toThrow('Unexpected history response shape')
+  })
+})
+
+describe('parsePaper', () => {
+  it('accepts an unavailable report with its reason', () => {
+    expect(parsePaper({ available: false, reason: 'none yet' })).toEqual({ available: false, reason: 'none yet' })
+  })
+
+  it('accepts a complete available report', () => {
+    expect(parsePaper(paperReport()).available).toBe(true)
+  })
+
+  it.each([
+    ['available without account', { available: true }],
+    ['unavailable without reason', { available: false }],
+    ['not an object', []],
+    ['trade with a bad direction', paperReport({ trades: [{ ...paperReport().trades[0], direction: 'HOLD' }] })],
+    ['summary without validated flag', paperReport({ overall: { ...paperReport().overall, validated: 'yes' } })],
+  ])('rejects %s', (_name, body) => {
+    expect(() => parsePaper(body)).toThrow('Unexpected paper report shape')
   })
 })

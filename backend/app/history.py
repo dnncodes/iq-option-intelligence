@@ -40,10 +40,10 @@ WITH logged AS (
 """
 
 UNAVAILABLE = {
-    "paper_pnl": "No paper account exists, and payouts are unverified.",
+    "paper_pnl": "Shown from the paper account once one exists (see the paper section).",
     "profit_factor": "Needs stake and payout per trade, which are not recorded.",
     "max_drawdown": "Needs a balance history, which is not recorded.",
-    "paper_balance": "Starts only when paper trading is enabled and a validated signal exists.",
+    "paper_balance": "Starts with the first settled paper trade (see the paper section).",
 }
 
 

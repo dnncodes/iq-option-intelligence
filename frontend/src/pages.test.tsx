@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import App from './App'
 import { ErrorBoundary } from './ui/ErrorBoundary'
-import { dashboard, emittedOk, entry, history, instrument, json, mockApi, UNAVAILABLE } from './testing/fixtures'
+import { dashboard, emittedOk, entry, history, instrument, json, mockApi, paperReport, UNAVAILABLE } from './testing/fixtures'
 
 beforeEach(() => { window.location.hash = '' })
 afterEach(() => {
@@ -142,12 +142,12 @@ describe('dashboard page', () => {
     await waitFor(() => expect((screen.getByRole('combobox', { name: 'Asset' }) as HTMLSelectElement).value).toBe('77'))
   })
 
-  it('shows the shortcut row with the paper account marked as not built', async () => {
+  it('shows the shortcut row with a link to the paper account', async () => {
     mockApi()
     render(<App />)
     const group = await screen.findByRole('group', { name: 'Shortcuts' })
     expect(within(group).getByRole('link', { name: 'Signal history' }).getAttribute('href')).toBe('#/history')
-    expect(within(group).getByRole('button', { name: /Paper account \(not built\)/ }).hasAttribute('disabled')).toBe(true)
+    expect(within(group).getByRole('link', { name: 'Paper account' }).getAttribute('href')).toBe('#/history')
     expect(within(group).getByRole('status').textContent).toContain('live')
   })
 
@@ -319,5 +319,64 @@ describe('render errors', () => {
     expect(screen.getByTestId('render-error').textContent).toContain('Something went wrong')
     expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy()
     quiet.mockRestore()
+  })
+})
+
+describe('paper account on the history page', () => {
+  const open = () => { window.location.hash = '#/history'; render(<App />) }
+
+  it('says so plainly when no paper account exists yet', async () => {
+    mockApi()
+    open()
+    const note = await screen.findByTestId('paper-unavailable')
+    expect(note.textContent).toContain('No paper account yet')
+  })
+
+  it('shows the balance, the assumed payout and a win rate that is not validated', async () => {
+    mockApi({ '/api/paper': () => json(paperReport()) })
+    open()
+    expect((await screen.findByTestId('paper-balance')).textContent).toContain('$10,080')
+    expect(screen.getByTestId('paper-pnl').textContent).toContain('$80')
+    expect(screen.getByTestId('paper-winrate').textContent).toContain('—')
+    expect(screen.getByText(/not validated: 1 decided, 200 needed/)).toBeTruthy()
+    expect(screen.getByText(/assumed, not verified/)).toBeTruthy()
+  })
+
+  it('shows a validated win rate with its interval only once the sample is large enough', async () => {
+    const wide = { ...paperReport().overall, settled: 200, wins: 120, losses: 80, decided: 200,
+      win_rate: 0.6, interval: [0.53, 0.66], validated: true }
+    mockApi({ '/api/paper': () => json(paperReport({ overall: wide })) })
+    open()
+    const rate = (await screen.findByTestId('paper-winrate')).textContent ?? ''
+    expect(rate).toContain('60.0%')
+    expect(rate).toContain('95% 53.0% to 66.0% · n 200')
+  })
+
+  it('lists the trades with their pass-mark flag and result', async () => {
+    mockApi({ '/api/paper': () => json(paperReport()) })
+    open()
+    const table = await screen.findByTestId('paper-trades')
+    expect(table.textContent).toContain('strategy_5.td_reversal')
+    expect(table.textContent).toContain('WIN')
+  })
+
+  it('reports a failed paper request without hiding the rest of the page', async () => {
+    mockApi({ '/api/paper': () => new Response('x', { status: 500 }) })
+    open()
+    expect((await screen.findByTestId('paper-error')).textContent).toContain('Cannot load paper account')
+    expect(await screen.findByTestId('history-empty')).toBeTruthy()
+  })
+
+  it('treats a malformed paper response as an error', async () => {
+    mockApi({ '/api/paper': () => json({ available: true }) })
+    open()
+    expect(await screen.findByTestId('paper-error')).toBeTruthy()
+  })
+
+  it('does not show a paper P&L figure when no account exists', async () => {
+    mockApi()
+    open()
+    await screen.findByTestId('paper-unavailable')
+    expect(screen.queryByTestId('stat-paper-pnl')).toBeNull()
   })
 })

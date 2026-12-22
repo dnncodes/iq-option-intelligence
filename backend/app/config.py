@@ -40,6 +40,12 @@ class Settings(BaseSettings):
     telegram_chat_id: str | None = None
     telegram_expiration: Literal["1m", "2m", "3m", "5m", "10m", "15m"] = "3m"
 
+    # Paper-money account (simulated; never connected to a broker). The payout is an
+    # assumption: no broker payout has been verified, and results are labelled that way.
+    paper_start_balance: float = Field(default=10_000.0, gt=0)
+    paper_stake_percent: float = Field(default=1.0, gt=0, le=10)
+    paper_payout: float = Field(default=0.80, gt=0, le=1)
+
     # Strategy engine thresholds.
     min_strategy_convergence: int = Field(default=5, ge=1, le=7)
     data_buffer_size: int = Field(default=100, ge=10, le=10_000)

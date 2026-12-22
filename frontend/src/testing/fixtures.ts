@@ -61,10 +61,10 @@ export const emittedOk: Emitted = {
 }
 
 export const UNAVAILABLE = {
-  paper_pnl: 'No paper account exists, and payouts are unverified.',
+  paper_pnl: 'Shown from the paper account once one exists (see the paper section).',
   profit_factor: 'Needs stake and payout per trade, which are not recorded.',
   max_drawdown: 'Needs a balance history, which is not recorded.',
-  paper_balance: 'Starts only when paper trading is enabled and a validated signal exists.',
+  paper_balance: 'Starts with the first settled paper trade (see the paper section).',
 }
 
 export function entry(i: number, outcome: HistoryEntry['outcome'] = 'WIN'): HistoryEntry {
@@ -92,6 +92,7 @@ export function mockApi(overrides: Record<string, Handler> = {}) {
     for (const key of Object.keys(overrides)) if (url.startsWith(key)) return overrides[key]()
     if (url.startsWith('/api/dashboard')) return json(dashboard())
     if (url.startsWith('/api/emitted')) return json(emittedOk)
+    if (url.startsWith('/api/paper')) return json(paperUnavailable)
     if (url.startsWith('/api/history')) return json(history())
     if (url.startsWith('/api/performance')) {
       return json({ asset: 1861, expiration: '3m', strategy: 'strategy_1',
@@ -101,4 +102,33 @@ export function mockApi(overrides: Record<string, Handler> = {}) {
   })
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
+}
+
+export const paperUnavailable = { available: false, reason: 'No paper account yet. Start the paper trader to create it.' }
+
+const summary = (over: Record<string, unknown> = {}) => ({
+  open: 0, settled: 0, wins: 0, losses: 0, ties: 0, unresolved: 0, decided: 0, win_rate: null,
+  interval: null, validated: false, pnl: 0, ...over,
+})
+
+// A valid "available" paper report. Pass overrides to change one part of it.
+export function paperReport(over: Record<string, unknown> = {}) {
+  return {
+    available: true,
+    account: {
+      name: 'paper-main', currency: 'PAPER', starting_balance: 10000, balance: 10080,
+      payout_assumed: 0.8, payout_note: 'Assumed, not a verified broker payout.',
+    },
+    overall: summary({ settled: 1, wins: 1, decided: 1, win_rate: 1, interval: [0.2, 1], pnl: 80 }),
+    pass_mark: summary({ settled: 1, wins: 1, decided: 1, win_rate: 1, interval: [0.2, 1], pnl: 80 }),
+    not_pass_mark: summary(),
+    trades: [{
+      family: 'strategy_5.td_reversal', instrument_id: 1861, direction: 'BUY', expiry_minutes: 3,
+      passes_pass_mark: true, proposed: false, stake: 100, entry_price: 1.1, exit_price: 1.101,
+      status: 'SETTLED', outcome: 'WIN', pnl: 80, opened_at: '2026-12-21T12:52:00Z',
+      settled_at: '2026-12-21T12:55:00Z',
+    }],
+    note: 'Simulated trades on the emitter signal. No order is placed anywhere.',
+    ...over,
+  }
 }

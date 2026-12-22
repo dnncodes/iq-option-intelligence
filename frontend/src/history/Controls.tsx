@@ -14,18 +14,19 @@ export function AccountPanel() {
   )
 }
 
-// There is no paper-trading engine, so the switch is shown off and cannot be turned on.
+// The paper trader runs as its own process (scripts/dev.ps1 -Paper). The API is read-only by
+// design, so this page cannot start or stop it: the switch only shows that it is off here.
 export function AutomationPanel() {
   return (
     <Panel title="Automation" id="automation">
-      <label className="switch" title="Not built: no paper trades are created.">
+      <label className="switch" title="Set by the paper trader process, not by this page.">
         <input type="checkbox" role="switch" checked={false} disabled readOnly
           aria-label="Auto-trade signals" />
         <span className="track" aria-hidden="true" />
         <span>Auto-trade signals: off</span>
       </label>
       <p className="muted small-text">
-        Not built yet. Paper trades only, and off by default. Nothing is traded.
+        Paper trades only. Start them with scripts\dev.ps1 -Paper. Nothing is sent to a broker.
       </p>
     </Panel>
   )

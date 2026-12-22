@@ -33,6 +33,7 @@ from app.emitted import read_emitted
 from app.history import MAX_LIMIT, read_history
 from app.logging_setup import configure_logging, register_secret
 from app.market.catalogue_sync import read_instruments
+from app.paper.report import paper_report
 
 
 def _open_or_503(database_url: str) -> sqlite3.Connection:
@@ -176,6 +177,18 @@ def create_app(emitted_path: Path | None = None, frontend_dist: Path | None = No
         finally:
             conn.close()
         return body
+
+    @app.get("/api/paper", tags=["paper"])
+    def paper() -> dict:
+        # The paper account's report. Read only: the paper trader writes it, the API never does.
+        conn = _open_or_503(settings.database_url)
+        try:
+            return paper_report(conn)
+        except sqlite3.OperationalError:
+            return {"available": False,
+                    "reason": "Paper tables are not created yet. Run the paper trader once."}
+        finally:
+            conn.close()
 
     # Mounted last so every /api route above wins. The router is hash based, so no fallback
     # route is needed. Without a build the API still runs and the dashboard dev server is used.

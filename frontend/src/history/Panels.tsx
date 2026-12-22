@@ -12,7 +12,7 @@ const STATE_LABEL: Record<SlotState, [string, string]> = {
 
 export function BalancePanel({ reason }: { reason: string }) {
   return (
-    <Panel title="Paper balance" aside="no paper trades yet" id="paper-trading" className="balance-panel">
+    <Panel title="Paper balance" aside="no paper trades yet" id="paper-balance" className="balance-panel">
       <div className="empty-chart" data-testid="balance-empty">{reason}</div>
     </Panel>
   )
