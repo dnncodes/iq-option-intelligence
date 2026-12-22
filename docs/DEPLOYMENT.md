@@ -13,7 +13,7 @@ machine you control.
 |---|---|---|
 | API and dashboard | `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000` | Always |
 | Recorder | `python -m app.recorder` | Only while live one-second bars are wanted |
-| Emitter | `python -m app.evaluation.emit` | On a schedule, for example hourly (about 7 minutes a run) |
+| Emitter | `python -m app.evaluation.emit` | On a schedule, for example every 6 hours (about 11 minutes a run, about 1 GB of memory) |
 | Notifier | `python -m app.notify` | Only if Telegram delivery is wanted |
 
 After `npm run build` in `frontend/`, the API serves `frontend/dist` itself. One process then
@@ -102,6 +102,10 @@ on holidays, so their history has gaps there; the OTC symbols trade continuously
 
 ## 7. Known limits
 
+- **Memory.** An emitter run holds all 286 symbols' history and needs about 1 GB free. On a 4 GB
+  machine running other applications it ran out of memory (`MemoryError`), and the squeeze also
+  made the recorder reconnect, which resets Strategy 1's run of contiguous candles. Run the
+  emitter on a host with at least 2 GB free, or run it when the recorder is not needed.
 - Payouts are not available from the provider access in use, so no expected value is computed and
   no payout figure is shown. Every payout cell reads "unavailable".
 - No strategy family passes the admission test at present, so the emitter reports no actionable

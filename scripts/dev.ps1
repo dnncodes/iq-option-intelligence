@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Start the backend API and the frontend dev server with one command.
 
@@ -6,8 +6,14 @@
     Run the app:                 .\scripts\dev.ps1
     Run the app and record data: .\scripts\dev.ps1 -Record
     Run the built app (one process, http://127.0.0.1:8000): .\scripts\dev.ps1 -Production
+    Run every engine: .\scripts\dev.ps1 -Production -Record -Emit -Notify
     Stop everything:             .\scripts\dev.ps1 -Stop
     Logs are written to .run\logs\.
+
+    -Emit re-runs the signal emitter every 6 hours. A run takes about 11 minutes and needs about 1 GB free, so on a small machine it can starve the recorder while it runs.
+    A disk guard starts with any engine and stops them all if a drive falls below 500 MB free.
+    -Notify starts the Telegram notifier. It posts the live Strategy 1 signal and its result to
+    the chat in .env when TELEGRAM_ENABLED=true, and is a dry run otherwise.
 
     -Record starts the market recorder, which fetches live one-second bars from IQ Option
     into backend\data\iq_intelligence.db. It needs IQ_SSID in .env. Let it run for as
@@ -21,6 +27,8 @@ param(
     [switch]$Stop,
     [switch]$Record,
     [switch]$Production,
+    [switch]$Emit,
+    [switch]$Notify,
     [switch]$NoBrowser
 )
 
@@ -38,11 +46,12 @@ $webUrl      = if ($Production) { "http://127.0.0.1:8000/" } else { "http://loca
 function Stop-Services {
     if (-not (Test-Path $pidFile)) { Write-Host "Nothing to stop."; return }
     $saved = Get-Content $pidFile -Raw | ConvertFrom-Json
-    foreach ($name in "recorder", "backend", "frontend") {
+    # The disk guard is last: it runs this script itself, so it stops everything before itself.
+foreach ($name in "notifier", "emitter", "recorder", "backend", "frontend", "guard") {
         $id = $saved.$name
         if (-not $id) { continue }
         # /T stops the whole process tree; /F forces it. A missing process is not an error.
-        & taskkill.exe /PID $id /T /F *> $null
+        try { & taskkill.exe /PID $id /T /F *> $null } catch { }
         if ($LASTEXITCODE -eq 0) { Write-Host "Stopped $name (PID $id)" }
         else { Write-Host "$name was not running (PID $id)" }
     }
@@ -83,7 +92,20 @@ if ($Record) {
     }
 }
 
+if ($Notify) {
+    # Check that the bot settings are present without printing their values.
+    $envFile = Join-Path $root ".env"
+    $hasBot = (Test-Path $envFile) -and ((Get-Content $envFile) -match '^TELEGRAM_BOT_TOKEN=\S+') -and ((Get-Content $envFile) -match '^TELEGRAM_CHAT_ID=\S+')
+    if (-not $hasBot) { throw "-Notify needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in .env. Nothing was started." }
+}
+
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+
+# Every PID is saved the moment its process starts, so -Stop always finds everything. If anything
+# fails after this point, what was already started is stopped, never left running unseen.
+$state = @{}
+function Save-State { $state | ConvertTo-Json | Set-Content -Path $pidFile -Encoding utf8 }
+trap { Write-Host "Start failed: $_" -ForegroundColor Red; Stop-Services; break }
 
 $api = Start-Process -FilePath $python `
     -ArgumentList "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000" `
@@ -91,6 +113,7 @@ $api = Start-Process -FilePath $python `
     -RedirectStandardOutput (Join-Path $logDir "backend.log") `
     -RedirectStandardError (Join-Path $logDir "backend.err.log") `
     -WindowStyle Hidden -PassThru
+$state.backend = $api.Id; Save-State
 
 # -Production serves the built frontend from the API itself, so no dev server is started.
 # npm.ps1 is blocked by the default PowerShell execution policy, so npm runs through cmd.
@@ -107,8 +130,7 @@ $web = if ($Production) { $null } else { Start-Process -FilePath "cmd.exe" -Argu
     -RedirectStandardError (Join-Path $logDir "frontend.err.log") `
     -WindowStyle Hidden -PassThru }
 
-$state = @{ backend = $api.Id }
-if ($web) { $state.frontend = $web.Id }
+if ($web) { $state.frontend = $web.Id; Save-State }
 if ($Record) {
     $rec = Start-Process -FilePath $python `
         -ArgumentList "-m", "app.recorder", "--health-interval", "300" `
@@ -116,9 +138,35 @@ if ($Record) {
         -RedirectStandardOutput (Join-Path $logDir "recorder.log") `
         -RedirectStandardError (Join-Path $logDir "recorder.err.log") `
         -WindowStyle Hidden -PassThru
-    $state.recorder = $rec.Id
+    $state.recorder = $rec.Id; Save-State
 }
-$state | ConvertTo-Json | Set-Content -Path $pidFile -Encoding utf8
+if ($Emit) {
+    # One run now, then one every 6 hours. The loop's whole process tree is stopped by -Stop.
+    $loop = "while (`$true) { & '$python' -m app.evaluation.emit; Start-Sleep -Seconds 21600 }"
+    $emitProc = Start-Process -FilePath "powershell.exe" -ArgumentList "-NoProfile", "-Command", $loop `
+        -WorkingDirectory $backendDir `
+        -RedirectStandardOutput (Join-Path $logDir "emitter.log") `
+        -RedirectStandardError (Join-Path $logDir "emitter.err.log") `
+        -WindowStyle Hidden -PassThru
+    $state.emitter = $emitProc.Id; Save-State
+}
+if ($Notify) {
+    $note = Start-Process -FilePath $python `
+        -ArgumentList "-m", "app.notify" `
+        -WorkingDirectory $backendDir `
+        -RedirectStandardOutput (Join-Path $logDir "notifier.log") `
+        -RedirectStandardError (Join-Path $logDir "notifier.err.log") `
+        -WindowStyle Hidden -PassThru
+    $state.notifier = $note.Id; Save-State
+}
+if ($Record -or $Emit -or $Notify) {
+    $guard = Start-Process -FilePath "powershell.exe" `
+        -ArgumentList "-NoProfile", "-File", (Join-Path $PSScriptRoot "disk-guard.ps1") `
+        -RedirectStandardOutput (Join-Path $logDir "disk-guard.out.log") `
+        -RedirectStandardError (Join-Path $logDir "disk-guard.err.log") `
+        -WindowStyle Hidden -PassThru
+    $state.guard = $guard.Id; Save-State
+}
 
 $apiReady = Wait-Until $apiUrl 30
 $webReady = if ($Production) { $apiReady } else { Wait-Until $webUrl 60 }
@@ -126,6 +174,8 @@ $webReady = if ($Production) { $apiReady } else { Wait-Until $webUrl 60 }
 Write-Host ""
 Write-Host ("Backend API   : {0}  ({1})" -f "http://127.0.0.1:8000", $(if ($apiReady) { "ready" } else { "NOT READY, see $logDir\backend.err.log" }))
 Write-Host ("Frontend      : {0}  ({1})" -f $webUrl, $(if ($webReady) { "ready" } else { "NOT READY, see $logDir\frontend.err.log" }))
+if ($Emit) { Write-Host "Emitter       : running now and every 6 hours, log in $logDir\emitter.log" }
+if ($Notify) { Write-Host "Notifier      : running, log in $logDir\notifier.log" }
 if ($Record) { Write-Host "Recorder      : running, health lines every 5 minutes in $logDir\recorder.log" }
 Write-Host "Logs          : $logDir"
 Write-Host "Stop both     : .\scripts\dev.ps1 -Stop"
