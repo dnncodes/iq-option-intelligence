@@ -33,6 +33,7 @@ param(
     [switch]$Emit,
     [switch]$Notify,
     [switch]$Paper,
+    [switch]$Shadow,
     [switch]$NoBrowser
 )
 
@@ -51,7 +52,7 @@ function Stop-Services {
     if (-not (Test-Path $pidFile)) { Write-Host "Nothing to stop."; return }
     $saved = Get-Content $pidFile -Raw | ConvertFrom-Json
     # The disk guard is last: it runs this script itself, so it stops everything before itself.
-foreach ($name in "paper", "notifier", "emitter", "recorder", "backend", "frontend", "guard") {
+foreach ($name in "paper", "notifier", "emitter", "shadow", "recorder", "backend", "frontend", "guard") {
         $id = $saved.$name
         if (-not $id) { continue }
         # /T stops the whole process tree; /F forces it. A missing process is not an error.
@@ -177,6 +178,17 @@ if ($Notify) {
         -WindowStyle Hidden -PassThru
     $state.notifier = $note.Id; Save-State
 }
+if ($Shadow) {
+    # Records candidate signals and settles them. It never posts. Each start overwrites
+    # shadow.log, as the other services do.
+    $sh = Start-Process -FilePath $python `
+        -ArgumentList "-m", "app.shadow", "--poll", "30" `
+        -WorkingDirectory $backendDir `
+        -RedirectStandardOutput (Join-Path $logDir "shadow.log") `
+        -RedirectStandardError (Join-Path $logDir "shadow.err.log") `
+        -WindowStyle Hidden -PassThru
+    $state.shadow = $sh.Id; Save-State
+}
 if ($Paper) {
     $paperProc = Start-Process -FilePath $python `
         -ArgumentList "-m", "app.paper", "--poll", "30" `
@@ -186,7 +198,7 @@ if ($Paper) {
         -WindowStyle Hidden -PassThru
     $state.paper = $paperProc.Id; Save-State
 }
-if ($Record -or $Emit -or $Notify -or $Paper) {
+if ($Record -or $Emit -or $Notify -or $Paper -or $Shadow) {
     $guard = Start-Process -FilePath "powershell.exe" `
         -ArgumentList "-NoProfile", "-File", (Join-Path $PSScriptRoot "disk-guard.ps1") `
         -RedirectStandardOutput (Join-Path $logDir "disk-guard.out.log") `
@@ -204,6 +216,7 @@ Write-Host ("Frontend      : {0}  ({1})" -f $webUrl, $(if ($webReady) { "ready" 
 if ($Emit) { Write-Host "Emitter       : running now and every 6 hours, log in $logDir\emitter.log" }
 if ($Notify) { Write-Host "Notifier      : running, log in $logDir\notifier.log" }
 if ($Record) { Write-Host "Recorder      : running, health lines every 5 minutes in $logDir\recorder.log" }
+if ($Shadow) { Write-Host "Shadow        : running, log in $logDir\shadow.log (records only, never posts)" }
 Write-Host "Logs          : $logDir"
 Write-Host "Stop both     : .\scripts\dev.ps1 -Stop"
 
