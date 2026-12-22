@@ -59,7 +59,7 @@ export function SignalPanel({ data }: { data: Dashboard }) {
       <Gauge consensus={c} />
       <p className="center small-text" data-testid="consensus">
         {c.buy} buy · {c.sell} sell · {c.neutral} neutral of {c.available} available ({c.total} strategies).
-        Direction needs {c.threshold} agreeing. State: {c.state}{c.direction ? ` (${c.direction})` : ''}.
+        Direction needs {c.threshold} independent groups agreeing (engulfing counts once). State: {c.state}{c.direction ? ` (${c.direction})` : ''}.
       </p>
       <FinalSignal data={data} />
     </Panel>

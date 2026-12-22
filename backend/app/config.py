@@ -47,7 +47,8 @@ class Settings(BaseSettings):
     paper_payout: float = Field(default=0.80, gt=0, le=1)
 
     # Strategy engine thresholds.
-    min_strategy_convergence: int = Field(default=5, ge=1, le=7)
+    # Correlation groups that must agree (engulfing counts once). Three are directional today.
+    min_strategy_convergence: int = Field(default=3, ge=1, le=7)
     data_buffer_size: int = Field(default=100, ge=10, le=10_000)
 
     # Infrastructure.

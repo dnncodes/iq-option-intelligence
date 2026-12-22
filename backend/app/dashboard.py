@@ -215,10 +215,31 @@ def _not_implemented(strategy_id: str) -> dict[str, Any]:
             **_telemetry(strategy_id, None)}
 
 
+def _group_directions(available: Sequence[dict[str, Any]]) -> dict[str, str]:
+    """One direction per correlation group: the majority of its available members.
+
+    A tie inside a group is NEUTRAL. A strategy with no group counts as its own group, so the
+    engulfing rules in strategies 4, 6 and 7 cast one vote between them, not three.
+    """
+    members: dict[str, Counter] = {}
+    for index, s in enumerate(available):
+        key = s.get("group") or s.get("strategy_id") or f"ungrouped-{index}"
+        members.setdefault(key, Counter())[s["direction"]] += 1
+    out: dict[str, str] = {}
+    for key, votes in members.items():
+        buy, sell = votes.get("BUY", 0), votes.get("SELL", 0)
+        out[key] = "BUY" if buy > sell else "SELL" if sell > buy else "NEUTRAL"
+    return out
+
+
 def consensus(strategies: Sequence[dict[str, Any]], threshold: int) -> dict[str, Any]:
-    """Overall direction only when at least `threshold` available strategies agree and win."""
+    """Overall direction only when at least `threshold` correlation groups agree and win.
+
+    `threshold` counts groups, not strategies: see _group_directions.
+    """
     available = [s for s in strategies if s["status"] == STATUS_AVAILABLE]
-    counts = Counter(s["direction"] for s in available)
+    group_votes = _group_directions(available)
+    counts = Counter(group_votes.values())
     buy, sell = counts.get("BUY", 0), counts.get("SELL", 0)
     best = max(buy, sell)
     coverage = len(available)
@@ -231,11 +252,12 @@ def consensus(strategies: Sequence[dict[str, Any]], threshold: int) -> dict[str,
     elif best >= threshold and buy != sell:
         direction = "BUY" if buy > sell else "SELL"
         state = "CONSENSUS"
-    score_sum = sum(s["score"] * s["weight"] for s in available if s.get("score") is not None)
+    score_sum = sum(SCORE[d] for d in group_votes.values())
     return {"state": state, "direction": direction, "buy": buy, "sell": sell,
             "neutral": counts.get("NEUTRAL", 0), "available": coverage,
             "total": len(STRATEGY_IDS), "threshold": threshold, "reason": reason,
-            "min_coverage": MIN_COVERAGE, "score_sum": score_sum}
+            "min_coverage": MIN_COVERAGE, "score_sum": score_sum,
+            "groups": group_votes, "unit": "correlation group"}
 
 
 def probability_block(conn: sqlite3.Connection | None, active_id: int,

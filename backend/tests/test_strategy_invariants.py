@@ -116,12 +116,31 @@ def test_consensus_is_withheld_below_the_coverage_floor():
     assert "needed" in result["reason"]
 
 
-def test_consensus_reports_at_full_coverage_with_the_score_sum():
-    votes = [_strategy(f"strategy_{i}", "BUY") for i in range(1, 7)]
+def test_consensus_reports_at_full_coverage_with_the_group_score_sum():
+    votes = [_strategy(f"strategy_{i}", "BUY") for i in (1, 3, 4, 5, 6, 7)]
     votes += [_strategy("strategy_2", None)]
-    result = consensus(votes, 5)
+    result = consensus(votes, 3)
     assert result["state"] == "CONSENSUS" and result["direction"] == "BUY"
-    assert result["score_sum"] == 6
+    assert result["score_sum"] == 4  # ma_cross, king, engulfing, td_count: one vote each
+    assert result["groups"]["engulfing"] == "BUY"
+
+
+def test_the_engulfing_cluster_casts_one_vote_not_three():
+    votes = [_strategy(f"strategy_{i}", "BUY") for i in (1, 3, 4, 6, 7)]
+    votes += [_strategy("strategy_5", "NEUTRAL")]
+    result = consensus(votes, 3)
+    assert result["buy"] == 3  # ma_cross, king and engulfing, each once
+    assert result["state"] == "CONSENSUS"
+
+
+def test_a_split_engulfing_cluster_is_neutral_inside_the_group():
+    votes = [_strategy("strategy_4", "BUY"), _strategy("strategy_6", "SELL"),
+             _strategy("strategy_7", "SELL")]
+    votes += [_strategy(f"strategy_{i}", "BUY") for i in (1, 3)]
+    votes += [_strategy("strategy_5", "NEUTRAL")]
+    result = consensus(votes, 3)
+    assert result["groups"]["engulfing"] == "SELL"  # majority inside the group
+    assert result["buy"] == 2 and result["sell"] == 1
 
 
 def test_telemetry_carries_score_weight_and_group_for_every_strategy():
