@@ -271,11 +271,18 @@ def build_dashboard(conn: sqlite3.Connection | None, active_id: int, timeframe: 
     agreement = consensus(strategies, threshold)
     # A consensus built on bars that stopped arriving is not a current signal.
     live = feed["state"] == "LIVE"
-    final_direction = agreement["direction"] if live else None
-    if not live and agreement["direction"] is not None:
-        final_state = "FEED_NOT_LIVE"
+    probability = probability_block(conn, active_id, expiration)
+    # A final direction needs a validated probability for the combined signal. None exists yet,
+    # so a consensus is shown in the consensus block but never as a final BUY or SELL.
+    validated = probability["value"] is not None
+    if agreement["direction"] is None:
+        final_direction, final_state = None, agreement["state"]
+    elif not live:
+        final_direction, final_state = None, "FEED_NOT_LIVE"
+    elif not validated:
+        final_direction, final_state = None, "NOT_VALIDATED"
     else:
-        final_state = agreement["state"]
+        final_direction, final_state = agreement["direction"], "CONSENSUS"
     # Top five needs five assets with results; only one asset is evaluated today.
     evaluated_assets = 1 if s1["status"] == STATUS_AVAILABLE else 0
     return {
@@ -289,7 +296,7 @@ def build_dashboard(conn: sqlite3.Connection | None, active_id: int, timeframe: 
         "final_signal": {
             "direction": final_direction,
             "state": final_state,
-            "probability": probability_block(conn, active_id, expiration),
+            "probability": probability,
         },
         "top_opportunities": {
             "items": [],

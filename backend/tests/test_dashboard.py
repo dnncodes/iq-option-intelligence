@@ -183,8 +183,8 @@ def test_final_signal_is_withheld_when_the_feed_is_stale(tmp_path, monkeypatch):
     assert stale["final_signal"]["direction"] is None
     assert stale["final_signal"]["state"] == "FEED_NOT_LIVE"
     live = build_dashboard(conn, ASSET, "M1", "3m", last + 5, 5)
-    assert live["final_signal"]["direction"] == "BUY"
-    assert live["final_signal"]["state"] == "CONSENSUS"
+    assert live["final_signal"]["direction"] is None  # not validated, so never a final BUY
+    assert live["final_signal"]["state"] == "NOT_VALIDATED"
     conn.close()
 
 
@@ -260,3 +260,15 @@ def test_no_data_reports_no_clock_skew(tmp_path):
 
     conn = seeded_db(tmp_path / "d.db", minutes=1)
     assert feed_status(conn, 999999, T0)["clock_skew_seconds"] == 0
+
+
+def test_a_live_consensus_is_not_shown_as_a_final_direction(tmp_path, monkeypatch):
+    # Every family agrees and the feed is live, but no combined signal is validated: no BUY.
+    _all_buy(monkeypatch)
+    conn = seeded_db(tmp_path / "v.db", minutes=60)
+    last = T0 + 60 * 60 - 1
+    d = build_dashboard(conn, ASSET, "M1", "3m", last + 5, 5)
+    assert d["consensus"]["direction"] == "BUY"
+    assert d["final_signal"]["direction"] is None
+    assert d["final_signal"]["state"] == "NOT_VALIDATED"
+    conn.close()
