@@ -19,13 +19,9 @@ def sma(values: Sequence[float], n: int) -> list[float | None]:
     if n <= 0:
         raise ValueError("period must be positive")
     out: list[float | None] = [None] * len(values)
-    window = 0.0
-    for i, v in enumerate(values):
-        window += v
-        if i >= n:
-            window -= values[i - n]
-        if i >= n - 1:
-            out[i] = window / n
+    # Each window is summed directly: a running sum accumulates floating-point error.
+    for i in range(n - 1, len(values)):
+        out[i] = sum(values[i - n + 1:i + 1]) / n
     return out
 
 

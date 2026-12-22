@@ -10,6 +10,7 @@ index of its last minute. A bucket that is incomplete is never produced, so no g
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -25,6 +26,14 @@ class OHLC:
     high: float
     low: float
     close: float
+
+    def __post_init__(self) -> None:
+        values = (self.open, self.high, self.low, self.close)
+        if not all(math.isfinite(v) and v > 0 for v in values):
+            raise ValueError("OHLC values must be finite and positive")
+        if not (self.low <= min(self.open, self.close)
+                and self.high >= max(self.open, self.close) and self.low <= self.high):
+            raise ValueError("OHLC high and low must bracket open and close")
 
     @property
     def body(self) -> float:

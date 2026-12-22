@@ -139,16 +139,32 @@ def evaluate_strategy_1(conn: sqlite3.Connection, active_id: int,
     return template.evaluate(active_id, timeframe, datetime.fromtimestamp(last, tz=UTC))
 
 
+# Strategies that read the same price pattern. Telemetry shows the group; the consensus counts
+# each strategy once (see the module note on correlated votes).
+STRATEGY_GROUP = {"strategy_1": "ma_cross", "strategy_3": "king", "strategy_4": "engulfing",
+                  "strategy_5": "td_count", "strategy_6": "engulfing", "strategy_7": "engulfing"}
+# Equal weights until a validated weighting exists. Recorded in every response.
+EQUAL_WEIGHT = 1.0
+MIN_COVERAGE = 6  # of 7 strategies must be available before any consensus is reported
+SCORE = {"BUY": 1, "SELL": -1, "NEUTRAL": 0}
+
+
+def _telemetry(strategy_id: str, direction: str | None) -> dict[str, Any]:
+    """Raw score, weight and group for one strategy. Score is None when no direction exists."""
+    return {"group": STRATEGY_GROUP.get(strategy_id), "weight": EQUAL_WEIGHT,
+            "score": SCORE.get(direction) if direction else None}
+
+
 def strategy_1_status(conn: sqlite3.Connection | None, active_id: int,
                       timeframe: str) -> dict[str, Any]:
     base = {"strategy_id": "strategy_1", "name": STRATEGY_NAMES["strategy_1"],
-            "direction": None, "reason": None}
+            "direction": None, "reason": None, **_telemetry("strategy_1", None)}
     result = None if conn is None else evaluate_strategy_1(conn, active_id, timeframe)
     if result is None:
         return {**base, "status": STATUS_INSUFFICIENT, "reason": "no stored bars yet"}
     if result.validity and result.direction in (Direction.BUY, Direction.SELL, Direction.NEUTRAL):
         return {**base, "status": STATUS_AVAILABLE, "direction": result.direction.value,
-                "reason": None}
+                "reason": None, **_telemetry("strategy_1", result.direction.value)}
     reason = result.rejection_reasons[0] if result.rejection_reasons else "no valid result"
     return {**base, "status": STATUS_INSUFFICIENT, "reason": reason}
 
@@ -177,7 +193,7 @@ def family_status(candles: Sequence[Candle] | None, timeframe: str,
     `candles` is the minute history built once per request, shared by all five families.
     """
     base = {"strategy_id": strategy_id, "name": STRATEGY_NAMES[strategy_id],
-            "direction": None, "reason": None}
+            "direction": None, "reason": None, **_telemetry(strategy_id, None)}
     if timeframe != "M1":
         return {**base, "status": STATUS_INSUFFICIENT,
                 "reason": "defined on one-minute candles; select M1"}
@@ -186,7 +202,8 @@ def family_status(candles: Sequence[Candle] | None, timeframe: str,
     view = last_minute_direction(candles, strategy_id)
     if view.status == "AVAILABLE":
         return {**base, "status": STATUS_AVAILABLE, "direction": view.direction,
-                "reason": view.reason}
+                "reason": view.reason, **_telemetry(strategy_id, view.direction),
+                "fired": list(view.fired)}
     return {**base, "status": STATUS_INSUFFICIENT, "reason": view.reason}
 
 
@@ -194,7 +211,8 @@ def _not_implemented(strategy_id: str) -> dict[str, Any]:
     reason = STRATEGY_2_REASON if strategy_id == "strategy_2" else \
         "report only; no template loaded (see docs/strategies)"
     return {"strategy_id": strategy_id, "name": STRATEGY_NAMES[strategy_id],
-            "status": STATUS_NOT_IMPLEMENTED, "direction": None, "reason": reason}
+            "status": STATUS_NOT_IMPLEMENTED, "direction": None, "reason": reason,
+            **_telemetry(strategy_id, None)}
 
 
 def consensus(strategies: Sequence[dict[str, Any]], threshold: int) -> dict[str, Any]:
@@ -203,14 +221,21 @@ def consensus(strategies: Sequence[dict[str, Any]], threshold: int) -> dict[str,
     counts = Counter(s["direction"] for s in available)
     buy, sell = counts.get("BUY", 0), counts.get("SELL", 0)
     best = max(buy, sell)
+    coverage = len(available)
     direction = None
     state = "NO_CONSENSUS"
-    if best >= threshold and buy != sell:
+    reason = None
+    if coverage < MIN_COVERAGE:
+        reason = (f"only {coverage} of {len(STRATEGY_IDS)} strategies available; "
+                  f"{MIN_COVERAGE} needed before a consensus is reported")
+    elif best >= threshold and buy != sell:
         direction = "BUY" if buy > sell else "SELL"
         state = "CONSENSUS"
+    score_sum = sum(s["score"] * s["weight"] for s in available if s.get("score") is not None)
     return {"state": state, "direction": direction, "buy": buy, "sell": sell,
-            "neutral": counts.get("NEUTRAL", 0), "available": len(available),
-            "total": len(STRATEGY_IDS), "threshold": threshold}
+            "neutral": counts.get("NEUTRAL", 0), "available": coverage,
+            "total": len(STRATEGY_IDS), "threshold": threshold, "reason": reason,
+            "min_coverage": MIN_COVERAGE, "score_sum": score_sum}
 
 
 def probability_block(conn: sqlite3.Connection | None, active_id: int,
