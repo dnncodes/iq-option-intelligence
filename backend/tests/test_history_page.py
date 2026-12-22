@@ -19,7 +19,7 @@ def emitter_payload(candle_open: datetime, held_rate: float = 0.4969) -> dict:
     return {
         "generated_utc": NOW.isoformat(),
         "strategies_evaluated": ["strategy_1", "strategy_3", "strategy_4", "strategy_2_proposed"],
-        "strategies_blocked": {"strategy_2": "averages list missing from the source"},
+        "strategies_blocked": {"strategy_2": "not evaluated by the emitter"},
         "signal": {
             "family": "strategy_4.bear_down", "direction": "SELL", "instrument_id": 2417,
             "decision_candle_open_utc": candle_open.isoformat(), "expiry_minutes": 3,
@@ -61,7 +61,7 @@ def test_slots_follow_the_emitters_own_lists():
     slots = {s["strategy_id"]: s for s in slot_states(emitter_payload(NOW))}
     assert slots["strategy_1"]["state"] == "IN_EMITTER"
     assert slots["strategy_2"]["state"] == "PROPOSED_ONLY"
-    assert slots["strategy_2"]["reason"] == "averages list missing from the source"
+    assert slots["strategy_2"]["reason"] == "not evaluated by the emitter"
     assert slots["strategy_5"]["state"] == "NOT_EVALUATED"
     assert len(slots) == 7
 

@@ -4,8 +4,8 @@ import { Panel } from '../ui/parts'
 
 const EMITTER_LABEL: Record<SlotState, string> = {
   IN_EMITTER: 'In emitter',
-  PROPOSED_ONLY: 'Proposed variant only',
-  BLOCKED: 'Blocked in source',
+  PROPOSED_ONLY: 'Legacy variant, not live',
+  BLOCKED: 'Not in emitter',
   NOT_EVALUATED: 'Not evaluated',
 }
 const EMITTER_TONE: Record<SlotState, string> = {

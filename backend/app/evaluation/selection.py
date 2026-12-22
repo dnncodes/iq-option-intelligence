@@ -274,13 +274,14 @@ def per_family_test(
 
 STRATEGY_1 = "strategy_1"
 # Strategy 1 uses the source defaults only (SOURCE_PARAMS), never tuned on this data.
-# Strategy 2 is not evaluated: its averages list is missing from the source (BLOCKED).
+# Strategy 2 is not evaluated here: the live strategy is FIBO REI DAS BINARIAS (fibo_levels).
 DEFAULT_STRATEGIES = (STRATEGY_1, "strategy_3", "strategy_4", "strategy_5", "strategy_6",
                       "strategy_7", "strategy_2_proposed")
-# Strategy 2 is BLOCKED in the owner's source (averages list missing). Its PROPOSED variant
-# (EMA averages on the source periods) is evaluated as strategy_2_proposed, and labelled as such.
-BLOCKED_STRATEGIES = {"strategy_2": "averages list missing from the source; proposed variant "
-                                    "evaluated as strategy_2_proposed"}
+# Strategy 2 is the FIBO REI DAS BINARIAS strategy (fibo_levels), live on the dashboard. The
+# emitter does not evaluate it. The legacy EMA variant (strategy_2_proposed) is still
+# evaluated for history only.
+BLOCKED_STRATEGIES = {"strategy_2": "not evaluated by the emitter; FIBO REI DAS BINARIAS "
+                                    "is live on the dashboard"}
 PROPOSED_STRATEGIES = ("strategy_2_proposed",)
 PROPOSED_FAMILY_SUFFIXES = ("td_reversal_sell", "td_reversal_buy")
 

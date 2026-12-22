@@ -34,8 +34,8 @@ describe('dashboard page', () => {
   it('shows the emitter slot states beside the live results', async () => {
     mockApi()
     render(<App />)
-    await waitFor(() => expect(screen.getByTestId('card-strategy_2').textContent).toContain('Proposed variant only'))
-    expect(screen.getByTestId('card-strategy_2').textContent).toContain('averages list missing')
+    await waitFor(() => expect(screen.getByTestId('card-strategy_2').textContent).toContain('Legacy variant, not live'))
+    expect(screen.getByTestId('card-strategy_2').textContent).toContain('not evaluated by the emitter')
     expect(screen.getByTestId('card-strategy_5').textContent).toContain('Not evaluated')
   })
 
@@ -248,7 +248,7 @@ describe('history page', () => {
   it('lists the strategy slots from the emitter and says when it is unavailable', async () => {
     mockApi()
     open()
-    expect(await screen.findByText('Proposed only')).toBeTruthy()
+    expect(await screen.findByText('Legacy variant')).toBeTruthy()
     cleanup()
     mockApi({ '/api/emitted': () => json({ available: false, reason: 'no emitter output yet' }) })
     open()

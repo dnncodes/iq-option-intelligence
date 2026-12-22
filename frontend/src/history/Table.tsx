@@ -34,7 +34,7 @@ export function HistoryTable({ history: h, onPage }: Props) {
         <div className="chips">
           <Chip active>All</Chip>
           {['Forex', 'Crypto', 'Stocks'].map((m) => (
-            <Chip key={m} disabled title="No provider classification yet">{m}</Chip>
+            <Chip key={m} disabled title="Category not verified: the provider does not assign FX/OTC">{m}</Chip>
           ))}
           <button type="button" className="btn small" disabled={h.entries.length === 0}
             onClick={() => download('signal-history.csv', entriesToCsv(h.entries))}>

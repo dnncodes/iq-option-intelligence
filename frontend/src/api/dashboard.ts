@@ -19,10 +19,32 @@ export interface StrategyCard {
   reason: string | null
 }
 
+export type PayoutSource = 'live_feed' | 'config_fallback' | 'unverified'
+
+export interface Classification {
+  provider: string | null
+  section: string | null
+  category: string | null
+  category_reason: string
+  availability: 'AVAILABLE' | 'SUSPENDED' | 'DISABLED' | null
+}
+
+export interface Payout {
+  value: number
+  source: PayoutSource
+  verified: boolean
+  updated_at: string | null
+  breakeven: number
+  active_id: number
+  note: string
+}
+
 export interface Dashboard {
+  payout?: Payout
   asset: {
     active_id: number
     category: string | null
+    classification?: Classification
     canonical_symbol: string | null
     last_scan_status: string | null
     last_distinct_closes: number | null
@@ -91,6 +113,11 @@ function isStrategy(v: unknown): v is StrategyCard {
     isStrOrNull(v.reason)
 }
 
+function isPayout(v: unknown): v is Payout {
+  return isObj(v) && isNum(v.value) && typeof v.verified === 'boolean' && isNum(v.breakeven) &&
+    ['live_feed', 'config_fallback', 'unverified'].includes(String(v.source))
+}
+
 function isDashboard(v: unknown): v is Dashboard {
   if (!isObj(v)) return false
   const { asset, feed, strategies, consensus, final_signal: fs, top_opportunities: top } = v
@@ -98,6 +125,7 @@ function isDashboard(v: unknown): v is Dashboard {
     isObj(feed) && typeof feed.state === 'string' && FEEDS.includes(feed.state) &&
     isNumOrNull(feed.age_seconds) && isNum(feed.stale_after_seconds) &&
     (feed.clock_skew_seconds === undefined || isNum(feed.clock_skew_seconds)) &&
+    (v.payout === undefined || isPayout(v.payout)) &&
     Array.isArray(strategies) && strategies.length === 7 && strategies.every(isStrategy) &&
     isObj(consensus) && isNum(consensus.available) && isNum(consensus.threshold) &&
     isNum(consensus.total_groups) &&

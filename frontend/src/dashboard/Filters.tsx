@@ -1,12 +1,10 @@
-import type { Expiration, Timeframe } from '../api/dashboard'
+import type { Classification, Expiration, Payout, Timeframe } from '../api/dashboard'
 import type { Instrument } from '../api/instruments'
 import { assetOptions } from '../lib/assets'
 import { Chip } from '../ui/parts'
 
 const TIMEFRAMES: Timeframe[] = ['M1', 'M5', 'M15', 'M30', 'H1']
 const EXPIRATIONS: Expiration[] = ['1m', '2m', '3m', '5m', '10m', '15m']
-const PAYOUTS = ['All', '70%+', '75%+', '80%+', '85%+', '90%+']
-const MARKETS = ['Forex', 'Crypto', 'Stocks']
 
 interface Props {
   assets: Instrument[]
@@ -18,6 +16,8 @@ interface Props {
   onQuery: (q: string) => void
   onTimeframe: (t: Timeframe) => void
   onExpiration: (e: Expiration) => void
+  classification?: Classification | null
+  payout?: Payout | null
 }
 
 export function Filters(p: Props) {
@@ -28,18 +28,24 @@ export function Filters(p: Props) {
         <div className="filter">
           <span className="label">Market</span>
           <div className="chips">
-            <Chip active>All</Chip>
-            {MARKETS.map((m) => (
-              <Chip key={m} disabled title="No provider classification yet">{m}</Chip>
-            ))}
+            <Chip active>{p.classification?.provider ?? 'Provider'}</Chip>
+            {p.classification?.section && <Chip disabled>{p.classification.section}</Chip>}
+            <Chip disabled title={p.classification?.category_reason ?? 'classification unavailable'}>
+              {p.classification?.category === 'UNVERIFIED' || !p.classification?.category
+                ? 'FX/OTC: unverified' : p.classification.category}
+            </Chip>
           </div>
         </div>
         <div className="filter">
           <span className="label">Payout</span>
           <div className="chips">
-            {PAYOUTS.map((m) => (
-              <Chip key={m} disabled title="Payouts are not verified yet">{m}</Chip>
-            ))}
+            {p.payout ? (
+              <Chip disabled={!p.payout.verified}
+                title={p.payout.verified ? 'verified payout' : p.payout.note}>
+                {Math.round(p.payout.value * 100)}% {p.payout.verified ? 'verified' : 'assumed · unverified'}
+                {' · breakeven '}{(p.payout.breakeven * 100).toFixed(1)}%
+              </Chip>
+            ) : <Chip disabled title="payout unavailable from the backend">payout unavailable</Chip>}
           </div>
         </div>
         <label className="filter grow">

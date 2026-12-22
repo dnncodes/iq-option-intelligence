@@ -5,8 +5,8 @@ import { Panel } from '../ui/parts'
 
 const STATE_LABEL: Record<SlotState, [string, string]> = {
   IN_EMITTER: ['In emitter', 'good'],
-  PROPOSED_ONLY: ['Proposed only', 'warn'],
-  BLOCKED: ['Blocked in source', 'bad'],
+  PROPOSED_ONLY: ['Legacy variant', 'warn'],
+  BLOCKED: ['Not in emitter', 'bad'],
   NOT_EVALUATED: ['Not evaluated', 'muted'],
 }
 

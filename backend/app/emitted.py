@@ -93,7 +93,7 @@ def reasons_not_actionable(signal: dict[str, Any], age_minutes: float | None,
     if signal.get("ev_per_unit") is None:
         reasons.append("Payout is unverified, so expected value is not computed.")
     if signal.get("family_is_proposed"):
-        reasons.append("The family is a proposed variant, not the source strategy.")
+        reasons.append("The family is the legacy EMA variant, not the live strategy.")
     return reasons
 
 

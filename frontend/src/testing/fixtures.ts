@@ -17,7 +17,13 @@ export const strategies = [
 export function dashboard(over: Partial<Dashboard> = {}): Dashboard {
   return {
     asset: { active_id: 1861, category: 'UNVERIFIED', canonical_symbol: 'EURUSD-op',
-      last_scan_status: 'LIVE', last_distinct_closes: 9, last_scanned_at: null },
+      last_scan_status: 'LIVE', last_distinct_closes: 9, last_scanned_at: null,
+      classification: { provider: 'iq-option', section: 'binary', category: 'UNVERIFIED',
+        category_reason: 'provider does not assign an FX/OTC category; not verified',
+        availability: 'AVAILABLE' } },
+    payout: { value: 0.8, source: 'config_fallback', verified: false, updated_at: null,
+      breakeven: 1 / 1.8, active_id: 1861,
+      note: 'assumed in configuration; no broker payout feed is implemented' },
     timeframe: 'M1', expiration: '3m', generated_at: '2026-12-18T17:00:00+00:00',
     feed: { state: 'LIVE', last_bar_at: null, age_seconds: 4, stale_after_seconds: 60 },
     strategies: strategies as Dashboard['strategies'],
@@ -46,7 +52,7 @@ export const emittedOk: Emitted = {
   slots: [1, 2, 3, 4, 5, 6, 7].map((i) => ({
     strategy_id: `strategy_${i}`, name: `S${i}`,
     state: i === 2 ? 'PROPOSED_ONLY' : i === 5 ? 'NOT_EVALUATED' : 'IN_EMITTER',
-    reason: i === 2 ? 'averages list missing from the source' : null,
+    reason: i === 2 ? 'not evaluated by the emitter' : null,
   })) as Extract<Emitted, { available: true }>['slots'],
   signal: {
     family: 'strategy_4.bear_down', direction: 'SELL', instrument_id: 2417, symbol: 'EURUSD-OTC',

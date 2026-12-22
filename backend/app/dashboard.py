@@ -31,7 +31,7 @@ from app.strategies.strategy_1 import Strategy1Template
 STRATEGY_IDS = tuple(f"strategy_{i}" for i in range(1, 8))
 STRATEGY_NAMES = {
     "strategy_1": "Moving-average crossover (EvertonScript)",
-    "strategy_2": "FIBO REI DAS BINARIAS (higher-timeframe Fibonacci levels)",
+    "strategy_2": "FIBO REI DAS BINARIAS (HTF Fibonacci levels)",
     "strategy_3": "King",
     "strategy_4": "Setup CIRCULO Pro",
     "strategy_5": "Trader Price 2024",
@@ -370,6 +370,52 @@ def probability_block(conn: sqlite3.Connection | None, active_id: int,
             "strategy_1_decided": decided}
 
 
+def classification_block(conn: sqlite3.Connection | None, active_id: int) -> dict[str, Any]:
+    """What the provider reports for this asset, and what is not verified.
+
+    `category` is the platform's FX/OTC label. The catalogue sets it to UNVERIFIED until a
+    provider rule assigns it, so `category_reason` says so instead of guessing. `section` is the
+    provider's own product grouping (for example binary, turbo, blitz) and is shown as reported.
+    """
+    missing = {"provider": None, "section": None, "category": None,
+               "category_reason": "asset not found in the catalogue", "availability": None}
+    if conn is None:
+        return {**missing, "category_reason": "no database connection"}
+    row = conn.execute(
+        """SELECT i.provider, i.category, i.is_available, d.section, d.enabled, d.is_suspended
+           FROM instruments i LEFT JOIN catalogue_detail d USING (instrument_id)
+           WHERE i.instrument_id = ?""", (active_id,)).fetchone()
+    if row is None:
+        return missing
+    provider, category, is_available, section, enabled, suspended = row
+    if suspended:
+        availability = "SUSPENDED"
+    elif not enabled or not is_available:
+        availability = "DISABLED"
+    else:
+        availability = "AVAILABLE"
+    if category == "UNVERIFIED" or category is None:
+        reason = "provider does not assign an FX/OTC category; not verified"
+    else:
+        reason = "assigned by the catalogue rule " + str(category)
+    return {"provider": provider, "section": section, "category": category,
+            "category_reason": reason, "availability": availability}
+
+
+def payout_block(active_id: int) -> dict[str, Any]:
+    """The payout the platform uses for breakeven. Only the config assumption exists today.
+
+    No code path reads a broker payout, so `source` is always `config_fallback` and `verified`
+    is always False. The value is an assumption, and the breakeven shown with it is derived
+    from that assumption, not from the provider.
+    """
+    payout = get_settings().paper_payout
+    return {"value": payout, "source": "config_fallback", "verified": False,
+            "updated_at": None, "breakeven": shadow_store.breakeven(payout),
+            "active_id": active_id,
+            "note": "assumed in configuration; no broker payout feed is implemented"}
+
+
 def catalogue_block(conn: sqlite3.Connection | None, active_id: int) -> dict[str, Any]:
     empty = {"category": None, "canonical_symbol": None, "last_scan_status": None,
              "last_distinct_closes": None, "last_scanned_at": None}
@@ -477,7 +523,9 @@ def build_dashboard(conn: sqlite3.Connection | None, active_id: int, timeframe: 
     # Top five needs five assets with results; only one asset is evaluated today.
     evaluated_assets = 1 if s1["status"] == STATUS_AVAILABLE else 0
     return {
-        "asset": {"active_id": active_id, **catalogue_block(conn, active_id)},
+        "asset": {"active_id": active_id, **catalogue_block(conn, active_id),
+                  **{"classification": classification_block(conn, active_id)}},
+        "payout": payout_block(active_id),
         "timeframe": timeframe,
         "expiration": expiration,
         "generated_at": _iso(now_epoch),

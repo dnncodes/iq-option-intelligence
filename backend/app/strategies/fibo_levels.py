@@ -75,7 +75,7 @@ def fibo_view(minute_candles: Sequence[Candle], daily: Sequence[Candle]) -> Fibo
     anchor = anchor_for(last.open_time, daily)
     if anchor is None:
         return FiboView("INSUFFICIENT_DATA", None,
-                        "needs one complete UTC day of recorded seconds before the last minute")
+                        "Live: warming up — needs 1 complete UTC day of anchor data")
     levels = levels_for(anchor)
     if levels is None:
         reason = ("zero-range anchor day: no level defined"

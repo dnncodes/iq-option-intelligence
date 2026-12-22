@@ -72,13 +72,13 @@ export default function DashboardPage() {
       {!dash.data && !error && <p className="muted">Loading dashboard...</p>}
       <Filters assets={assets} asset={asset} query={query} timeframe={timeframe}
         expiration={expiration} onAsset={setAsset} onQuery={setQuery}
-        onTimeframe={setTimeframe} onExpiration={setExpiration} />
+        onTimeframe={setTimeframe} onExpiration={setExpiration}
+        classification={dash.data?.asset.classification ?? null}
+        payout={dash.data?.payout ?? null} />
       {dash.data && (
         <>
-          <div className="row two-one">
-            <SlotGrid strategies={dash.data.strategies} emitted={emitted.data} />
-            <SignalPanel data={dash.data} />
-          </div>
+          <SignalPanel data={dash.data} />
+          <SlotGrid strategies={dash.data.strategies} emitted={emitted.data} />
           <div className="row two-one">
             <CandidatePanel emitted={emitted.error ? { available: false, reason: emitted.error } : emitted.data} />
             <div className="stack">

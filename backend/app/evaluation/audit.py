@@ -34,8 +34,8 @@ from app.strategies.strategy_1 import MIN_CANDLES
 STRATEGY_IDS = tuple(f"strategy_{i}" for i in range(1, 8))
 
 BLOCKED_REASON = {
-    "strategy_2": "averages list not supplied (docs/strategies/strategy_2.md); "
-                  "families not registered",
+    "strategy_2": "FIBO REI DAS BINARIAS is live on the dashboard; the emitter does not "
+                  "evaluate it; families not registered",
 }
 
 FAMILY_STRATEGIES = ("strategy_3", "strategy_4", "strategy_5", "strategy_6", "strategy_7")
