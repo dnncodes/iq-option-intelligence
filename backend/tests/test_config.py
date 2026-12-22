@@ -8,7 +8,7 @@ def test_defaults_keep_market_data_disabled(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     settings = Settings(_env_file=None)
     assert settings.market_data_enabled is False
-    assert settings.min_strategy_convergence == 3
+    assert settings.min_strategy_convergence == 4
     assert settings.data_buffer_size == 100
 
 

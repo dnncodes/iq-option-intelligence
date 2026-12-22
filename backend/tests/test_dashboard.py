@@ -40,7 +40,7 @@ def test_empty_database_states_every_gap_honestly():
     d = build_dashboard(None, ASSET, "M1", "3m", T0, 5)
     assert d["feed"]["state"] == "NO_DATA"
     assert status_of(d, "strategy_1")["status"] == "INSUFFICIENT_DATA"
-    assert status_of(d, "strategy_2")["status"] == "NOT_IMPLEMENTED"
+    assert status_of(d, "strategy_2")["status"] == "INSUFFICIENT_DATA"
     for sid in (f"strategy_{i}" for i in range(3, 8)):
         assert status_of(d, sid)["status"] == "INSUFFICIENT_DATA"
     assert d["consensus"]["state"] == "NO_CONSENSUS"
@@ -58,7 +58,7 @@ def test_contiguous_history_makes_strategy_1_available_but_no_consensus(tmp_path
     assert d["feed"]["state"] == "LIVE"
     available = [s for s in d["strategies"] if s["status"] == "AVAILABLE"]
     assert d["consensus"]["available"] == len(available)
-    assert status_of(d, "strategy_2")["status"] == "NOT_IMPLEMENTED"
+    assert status_of(d, "strategy_2")["status"] in ("INSUFFICIENT_DATA", "AVAILABLE")
     assert d["consensus"]["state"] in ("CONSENSUS", "NO_CONSENSUS")
     assert d["final_signal"]["probability"]["value"] is None
     conn.close()
@@ -83,14 +83,19 @@ def test_a_silent_feed_is_marked_stale(tmp_path):
     conn.close()
 
 
-def test_consensus_needs_threshold_and_a_clear_winner():
-    def s(direction):
-        return {"status": "AVAILABLE", "direction": direction}
-    five_buy = [s("BUY")] * 5 + [s("SELL")] * 2
-    assert consensus(five_buy, 5)["direction"] == "BUY"
-    assert consensus([s("BUY")] * 3 + [s("SELL")] * 2, 5)["state"] == "NO_CONSENSUS"
-    assert consensus([s("BUY")] * 5 + [s("SELL")] * 5, 5)["state"] == "NO_CONSENSUS"
-    assert consensus([], 5)["state"] == "NO_CONSENSUS"
+def test_consensus_needs_threshold_groups_and_no_strong_veto():
+    def v(group, direction):
+        return {"status": "AVAILABLE", "group": group, "direction": direction}
+    four_buy = [v("a", "BUY"), v("b", "BUY"), v("c", "BUY"), v("d", "BUY"), v("e", "NEUTRAL"),
+                v("f", "SELL")]
+    assert consensus(four_buy, 3)["direction"] == "BUY"
+    veto = [v("a", "BUY"), v("b", "BUY"), v("c", "BUY"), v("d", "SELL"), v("e", "SELL"),
+            v("f", "NEUTRAL")]
+    blocked = consensus(veto, 3)
+    assert blocked["state"] == "NO_CONSENSUS" and blocked["direction"] is None
+    assert consensus(veto, 3, max_opposing=2)["direction"] == "BUY"
+    assert consensus([v("a", "BUY")] * 2, 3)["reason"] is not None  # below coverage
+    assert consensus([], 3)["state"] == "NO_CONSENSUS"
 
 
 def test_expiration_parsing_and_rejection():
@@ -220,10 +225,12 @@ def test_probability_is_withheld_even_with_200_decided_trades(tmp_path, monkeypa
     conn = seeded_db(tmp_path / "prob.db", minutes=60)
     d = build_dashboard(conn, ASSET, "M1", "3m", T0 + 60 * 60 + 5, 5)
     p = d["final_signal"]["probability"]
-    assert p["strategy_1_decided"] == 210
-    assert p["value"] is None, "combined signals have no validated history"
+    # Strategy 1 history must not unlock the combined probability. Only shadow trades of the
+    # combined signal count, and none exist in this database.
+    assert p["strategy_1_decided"] == 0
+    assert p["value"] is None
     assert p["statistic"] == "lower_95_bound"
-    assert "combined" in p["reason"]
+    assert "0 decided shadow trades" in p["reason"]
     conn.close()
 
 

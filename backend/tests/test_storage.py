@@ -22,7 +22,8 @@ def test_migrations_create_all_tables(conn):
     assert set(applied) == {"schema.sql", "0002_second_bars.sql", "0003_catalogue.sql",
                             "0004_scan_quality.sql", "0005_telegram_deliveries.sql",
                             "0006_candles_history.sql",
-                            "0007_paper_trading.sql"}
+                            "0007_paper_trading.sql", "0008_delivery_status.sql",
+                            "0009_shadow_trades.sql"}
     assert {"instruments", "candles", "strategy_results", "signals", "audit_log",
             "candles_history"} <= _tables(conn)
 

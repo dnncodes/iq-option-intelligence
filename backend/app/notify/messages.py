@@ -31,7 +31,11 @@ def _fields(rows: list[tuple[str, str]]) -> list[str]:
 
 
 def signal_message(*, instrument: str, strategy_name: str, direction: str,
-                   expiry_seconds: int, signal_second: int) -> str:
+                   expiry_seconds: int, signal_second: int, groups: str = "",
+                   breakdown: tuple[str, ...] = ()) -> str:
+    detail = []
+    if groups:
+        detail = [f"Groups     {groups}", *(f"  {line}" for line in breakdown), RULE]
     return "\n".join([
         f"SIGNAL  {direction}",
         RULE,
@@ -42,6 +46,7 @@ def signal_message(*, instrument: str, strategy_name: str, direction: str,
             ("Signal bar", _utc(signal_second)),
         ]),
         RULE,
+        *detail,
         "Win rate: not validated yet. Results follow after each expiry.",
         "This is a signal, not a guarantee.",
     ])

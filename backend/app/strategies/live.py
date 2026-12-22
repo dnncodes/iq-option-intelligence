@@ -20,7 +20,13 @@ from types import ModuleType
 
 from app.contracts.models import Candle, Direction
 from app.evaluation.family_replay import contiguous_runs
-from app.strategies import strategy_3, strategy_4, strategy_5, strategy_6, strategy_7
+from app.strategies import (
+    strategy_3,
+    strategy_4,
+    strategy_5,
+    strategy_6,
+    strategy_7,
+)
 from app.strategies.families import OHLC
 
 LIVE_MODULES: dict[str, ModuleType] = {
@@ -42,13 +48,14 @@ class LiveView:
 
 def last_minute_direction(candles: Sequence[Candle], strategy_id: str) -> LiveView:
     module = LIVE_MODULES[strategy_id]
+    needed = module.MIN_BARS
     # A minute built from only some of its seconds is not a candle the rules may read.
     complete = [c for c in candles if c.is_complete]
     runs = contiguous_runs(complete)
     run = runs[-1] if runs else []
-    if len(run) < module.MIN_BARS:
+    if len(run) < needed:
         return LiveView("INSUFFICIENT_DATA", None,
-                        f"needs {module.MIN_BARS} contiguous minutes, has {len(run)}")
+                        f"needs {needed} contiguous minutes, has {len(run)}")
     bars = [OHLC(open=c.open, high=c.high, low=c.low, close=c.close) for c in run]
     times = [int(c.open_time.timestamp()) for c in run]
     last = len(bars) - 1

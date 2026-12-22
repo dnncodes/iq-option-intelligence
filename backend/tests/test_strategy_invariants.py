@@ -143,8 +143,9 @@ def test_a_split_engulfing_cluster_is_neutral_inside_the_group():
     assert result["buy"] == 2 and result["sell"] == 1
 
 
-def test_telemetry_carries_score_weight_and_group_for_every_strategy():
+def test_telemetry_carries_score_weight_group_and_proposed_flag():
     for sid, group in STRATEGY_GROUP.items():
         t = _telemetry(sid, "SELL")
-        assert t == {"group": group, "weight": 1.0, "score": -1}
-    assert _telemetry("strategy_2", None) == {"group": None, "weight": 1.0, "score": None}
+        assert t == {"group": group, "weight": 1.0, "score": -1, "proposed": False}
+    assert _telemetry("strategy_2", None) == {
+        "group": "fibo_levels", "weight": 1.0, "score": None, "proposed": False}

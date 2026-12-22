@@ -48,6 +48,14 @@ export function FinalSignal({ data }: { data: Dashboard }) {
           : 'Probability: not validated'}
       </p>
       <p className="reason">{p.reason}</p>
+      {/* Every gate is shown with its result, so the reader sees which one blocks a direction. */}
+      <ol className="gates small-text" data-testid="gates">
+        {fs.gates.map((g) => (
+          <li key={g.name} data-testid={`gate-${g.name}`}>
+            {g.passed ? 'Pass' : 'Blocked'} · {g.name.replace(/_/g, ' ')}: {g.detail}
+          </li>
+        ))}
+      </ol>
     </div>
   )
 }
@@ -58,7 +66,7 @@ export function SignalPanel({ data }: { data: Dashboard }) {
     <Panel title="Overall signal strength" className="signal-panel">
       <Gauge consensus={c} />
       <p className="center small-text" data-testid="consensus">
-        {c.buy} buy · {c.sell} sell · {c.neutral} neutral of {c.available} available ({c.total} strategies).
+        Groups: {c.buy} buy · {c.sell} sell · {c.neutral} neutral (of {c.total_groups} groups). Strategies: {c.available} of {c.total} available.
         Direction needs {c.threshold} independent groups agreeing (engulfing counts once). State: {c.state}{c.direction ? ` (${c.direction})` : ''}.
       </p>
       <FinalSignal data={data} />

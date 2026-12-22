@@ -100,3 +100,36 @@ describe('parsePaper', () => {
     expect(() => parsePaper(body)).toThrow('Unexpected paper report shape')
   })
 })
+
+describe('dashboard contract: gates and the fail-closed invariant', () => {
+  const params = { asset: 1861, timeframe: 'M1', expiration: '3m' } as const
+  const probability = { value: null, statistic: null, reason: 'r', strategy_1_decided: 0 }
+  const finalSignal = (over: object) => ({
+    direction: null, state: 'NO_CONSENSUS', failed_gate: 'coverage',
+    gates: [{ name: 'coverage', passed: false, detail: '2 of 7 strategies available' }],
+    probability, ...over,
+  }) as Dashboard['final_signal']
+
+  it('accepts validated gates with a final direction', async () => {
+    stub(dashboard({ final_signal: finalSignal({
+      direction: 'BUY', state: 'CONSENSUS', failed_gate: null,
+      gates: [{ name: 'combined_sample', passed: true, detail: 'validated' }] }) }))
+    expect((await fetchDashboard(params)).final_signal.direction).toBe('BUY')
+  })
+
+  it('rejects a gate item that is missing its detail', async () => {
+    stub(dashboard({ final_signal: finalSignal({ gates: [{ name: 'coverage', passed: false }] }) }))
+    await expect(fetchDashboard(params)).rejects.toThrow('Unexpected dashboard response shape')
+  })
+
+  it('rejects a payload that shows a direction while a gate has failed', async () => {
+    stub(dashboard({ final_signal: finalSignal({ direction: 'BUY', state: 'CONSENSUS' }) }))
+    await expect(fetchDashboard(params)).rejects.toThrow('Unexpected dashboard response shape')
+  })
+
+  it('rejects a consensus without the group count', async () => {
+    stub(dashboard({ consensus: { state: 'NO_CONSENSUS', direction: null, buy: 1, sell: 0,
+      neutral: 0, available: 1, total: 7, threshold: 4 } as Dashboard['consensus'] }))
+    await expect(fetchDashboard(params)).rejects.toThrow('Unexpected dashboard response shape')
+  })
+})

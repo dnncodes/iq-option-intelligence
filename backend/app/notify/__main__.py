@@ -14,7 +14,7 @@ import sqlite3
 import sys
 
 from app.config import get_settings, sqlite_path
-from app.dashboard import expiration_seconds
+from app.dashboard import build_dashboard, expiration_seconds
 from app.logging_setup import configure_logging, register_secret
 from app.market.catalogue import EUR_USD
 from app.notify.service import Notifier, NotifyConfig, run_forever
@@ -61,10 +61,17 @@ def main(argv: list[str] | None = None) -> int:
                            timeout=10)
     try:
         SecondBarRepository(conn)  # applies pending migrations, including the delivery log
+        expiration = settings.telegram_expiration
+
+        def snapshot(now: int) -> dict:
+            # The same evaluation the API serves: Telegram can only post what the dashboard shows.
+            return build_dashboard(conn, EUR_USD.active_id, "M1", expiration, now,
+                                   settings.min_strategy_convergence)
+
         notifier = Notifier(conn, NotifyConfig(
             active_id=EUR_USD.active_id,
-            expiry_seconds=expiration_seconds(settings.telegram_expiration),
-        ), sender)
+            expiry_seconds=expiration_seconds(expiration),
+        ), sender, snapshot)
         if args.once:
             notifier.step()
         else:

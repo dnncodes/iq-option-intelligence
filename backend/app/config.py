@@ -47,8 +47,15 @@ class Settings(BaseSettings):
     paper_payout: float = Field(default=0.80, gt=0, le=1)
 
     # Strategy engine thresholds.
-    # Correlation groups that must agree (engulfing counts once). Three are directional today.
-    min_strategy_convergence: int = Field(default=3, ge=1, le=7)
+    # Independent correlation groups that must agree (5 groups; engulfing counts once).
+    # 4 of 5 is the conservative default: one dissenting group is tolerated, two veto.
+    min_strategy_convergence: int = Field(default=4, ge=1, le=7)
+    # Active IQ Option ids to record, comma-separated. Only 1861 (EUR/USD) is verified; add an id
+    # only after the catalogue confirms it.
+    assets: str = Field(default="1861")
+    # Policy, not a calibrated value: a one-minute candle needs this many of its 60 seconds.
+    # Strict mode is 60. A lower value keeps a short socket gap from resetting warm-up.
+    minute_min_coverage_seconds: int = Field(default=50, ge=1, le=60)
     data_buffer_size: int = Field(default=100, ge=10, le=10_000)
 
     # Infrastructure.
@@ -107,3 +114,18 @@ def sqlite_path(database_url: str) -> Path:
         raise ValueError("only sqlite:/// URLs are supported")
     raw = Path(database_url[len(prefix):])
     return raw if raw.is_absolute() else (BACKEND_ROOT / raw).resolve()
+
+
+def parse_asset_ids(text: str) -> list[int]:
+    """Active ids from the ASSETS setting, e.g. "1861,1862". Rejects empty and non-integer input."""
+    ids: list[int] = []
+    for part in text.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if not part.isdigit():
+            raise ValueError(f"ASSETS must be comma-separated active ids, got {part!r}")
+        ids.append(int(part))
+    if not ids:
+        raise ValueError("ASSETS must name at least one active id")
+    return sorted(set(ids))

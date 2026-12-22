@@ -1,4 +1,7 @@
-"""Record live one-second bars for EUR/USD (active 1861) into SQLite.
+"""Record live one-second bars for the configured assets into SQLite.
+
+Assets come from ASSETS in .env (default 1861, EUR/USD). Each asset is stored under its own
+instrument id, so a gap or fault on one asset does not change the bars of another.
 
 Requires MARKET_DATA_ENABLED=true. Run from the backend folder:
 
@@ -16,9 +19,8 @@ import logging
 import sqlite3
 from pathlib import Path
 
-from app.config import get_settings, sqlite_path
+from app.config import get_settings, parse_asset_ids, sqlite_path
 from app.logging_setup import configure_logging
-from app.market.catalogue import EUR_USD
 from app.market.iq_adapter import IQLiveAdapter
 from app.storage.bars import SecondBarRepository, persist_bars
 
@@ -31,7 +33,7 @@ def _db_path(database_url: str) -> Path:
     return path
 
 
-async def _health_log(adapter: IQLiveAdapter, repo: SecondBarRepository,
+async def _health_log(adapter: IQLiveAdapter, repo: SecondBarRepository, ids: list[int],
                       stop: asyncio.Event, interval: float) -> None:
     """Log one status line per interval so an unattended run can be audited."""
     while not stop.is_set():
@@ -39,10 +41,11 @@ async def _health_log(adapter: IQLiveAdapter, repo: SecondBarRepository,
             await asyncio.wait_for(stop.wait(), interval)
         except TimeoutError:
             log.info(
-                "health state=%s bars=%d rejected=%d dropped=%d reconnects=%d stored=%d stale=%s",
-                adapter.state, adapter.bars_received, adapter.frames_rejected,
+                "health state=%s assets=%s bars=%d rejected=%d dropped=%d reconnects=%d "
+                "stored=%d stale=%s",
+                adapter.state, ids, adapter.bars_received, adapter.frames_rejected,
                 adapter.bars_dropped, adapter.reconnects,
-                repo.count(EUR_USD.active_id), adapter.is_stale(60.0),
+                sum(repo.count(a) for a in ids), adapter.is_stale(60.0),
             )
 
 
@@ -60,10 +63,11 @@ async def record(seconds: float | None, health_interval: float = 300.0) -> int:
     configure_logging(settings.log_level)
     if settings.iq_ssid is None:
         raise RuntimeError("IQ_SSID is not set")
+    ids = parse_asset_ids(settings.assets)
     adapter = IQLiveAdapter(
         settings.iq_ws_endpoint,
         settings.iq_ssid.get_secret_value(),
-        [EUR_USD.active_id],
+        ids,
         enabled=settings.market_data_enabled,
     )
     conn = sqlite3.connect(str(_db_path(settings.database_url)), isolation_level=None, timeout=30)
@@ -74,7 +78,7 @@ async def record(seconds: float | None, health_interval: float = 300.0) -> int:
     stop = asyncio.Event()
     runner = asyncio.create_task(adapter.run())
     writer = asyncio.create_task(persist_bars(adapter, repo, stop))
-    health = asyncio.create_task(_health_log(adapter, repo, stop, health_interval))
+    health = asyncio.create_task(_health_log(adapter, repo, ids, stop, health_interval))
     try:
         # Wait for the time limit, or for the feed to end on its own (auth failure,
         # open circuit), so a dead feed is not left running silently.
@@ -92,8 +96,8 @@ async def record(seconds: float | None, health_interval: float = 300.0) -> int:
         stop.set()
         written = await _settle(writer, "writer") or 0
         await _settle(health, "health")
-        log.info("recorded %d rows; total stored for %d: %d", written, EUR_USD.active_id,
-                 repo.count(EUR_USD.active_id))
+        log.info("recorded %d rows for assets %s; stored: %s", written, ids,
+                 {a: repo.count(a) for a in ids})
         conn.close()
     return written
 

@@ -53,7 +53,7 @@ class SignalState(StrEnum):
     NO_TRADE = "NO TRADE"
 
 
-Timeframe = Literal["M1", "M5", "M15", "M30", "H1", "H4"]
+Timeframe = Literal["M1", "M5", "M15", "M30", "H1", "H4", "D1"]
 Expiration = Literal["1m", "2m", "3m", "5m", "10m", "15m"]
 TIMEFRAME_SECONDS: dict[str, int] = {
     "M1": 60,
@@ -62,6 +62,7 @@ TIMEFRAME_SECONDS: dict[str, int] = {
     "M30": 1800,
     "H1": 3600,
     "H4": 14400,
+    "D1": 86400,  # the FIBO anchor (UTC day); the API still offers M1 to H1 only
 }
 
 

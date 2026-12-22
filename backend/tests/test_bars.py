@@ -58,7 +58,8 @@ def test_migrations_are_applied_once(tmp_path):
     names = [r[0] for r in conn.execute("SELECT name FROM schema_migrations ORDER BY name")]
     assert names == ["0002_second_bars.sql", "0003_catalogue.sql", "0004_scan_quality.sql",
                      "0005_telegram_deliveries.sql", "0006_candles_history.sql",
-                     "0007_paper_trading.sql", "schema.sql"]
+                     "0007_paper_trading.sql", "0008_delivery_status.sql", "0009_shadow_trades.sql",
+                     "schema.sql"]
     conn.close()
 
 

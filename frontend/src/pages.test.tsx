@@ -78,7 +78,7 @@ describe('dashboard page', () => {
 
   it('shows a lower bound only when the API names that statistic, and withholds an unlabelled value', async () => {
     const withValue = (statistic: 'lower_95_bound' | null) => dashboard({
-      final_signal: { direction: 'BUY', state: 'CONSENSUS',
+      final_signal: { direction: 'BUY', state: 'CONSENSUS', failed_gate: null, gates: [],
         probability: { value: 0.62, statistic, reason: 'r', strategy_1_decided: 900 } } })
     mockApi({ '/api/dashboard': () => json(withValue('lower_95_bound')) })
     const first = render(<App />)

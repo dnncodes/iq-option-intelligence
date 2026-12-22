@@ -1,5 +1,11 @@
 import { getJson, isNum, isNumOrNull, isObj, isStrOrNull } from './http'
 
+// One validation gate: its name, whether it passed, and the reason in plain words.
+function isGate(v: unknown): boolean {
+  return isObj(v) && typeof v.name === 'string' && typeof v.passed === 'boolean' &&
+    typeof v.detail === 'string'
+}
+
 export type Timeframe = 'M1' | 'M5' | 'M15' | 'M30' | 'H1'
 export type Expiration = '1m' | '2m' | '3m' | '5m' | '10m' | '15m'
 export type StrategyStatus = 'AVAILABLE' | 'INSUFFICIENT_DATA' | 'NOT_IMPLEMENTED'
@@ -42,11 +48,14 @@ export interface Dashboard {
     neutral: number
     available: number
     total: number
+    total_groups: number
     threshold: number
   }
   final_signal: {
     direction: 'BUY' | 'SELL' | null
-    state: 'CONSENSUS' | 'NO_CONSENSUS' | 'FEED_NOT_LIVE'
+    state: 'CONSENSUS' | 'NO_CONSENSUS' | 'FEED_NOT_LIVE' | 'NOT_VALIDATED'
+    failed_gate: string | null
+    gates: { name: string; passed: boolean; detail: string }[]
     probability: {
       value: number | null
       statistic: 'lower_95_bound' | null
@@ -91,7 +100,11 @@ function isDashboard(v: unknown): v is Dashboard {
     (feed.clock_skew_seconds === undefined || isNum(feed.clock_skew_seconds)) &&
     Array.isArray(strategies) && strategies.length === 7 && strategies.every(isStrategy) &&
     isObj(consensus) && isNum(consensus.available) && isNum(consensus.threshold) &&
-    isObj(fs) && isObj(fs.probability) &&
+    isNum(consensus.total_groups) &&
+    isObj(fs) && isObj(fs.probability) && Array.isArray(fs.gates) && fs.gates.every(isGate) &&
+    (fs.failed_gate === null || typeof fs.failed_gate === 'string') &&
+    // Fail closed: a blocked gate can never coexist with a final direction.
+    (fs.failed_gate === null || fs.direction === null) &&
     isNumOrNull(fs.probability.value) && isStrOrNull(fs.probability.statistic) &&
     typeof fs.probability.reason === 'string' &&
     isObj(top) && Array.isArray(top.items) && typeof top.reason === 'string'

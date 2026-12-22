@@ -7,7 +7,6 @@ import pytest
 from app.config import Settings
 from app.contracts.models import DataQuality, Direction, MarketCategory, StrategyResult
 from app.evaluation.outcomes import Outcome
-from app.notify import service
 from app.notify.messages import result_message, signal_message
 from app.notify.service import Notifier, NotifyConfig
 from app.notify.telegram import TelegramBot, TelegramError
@@ -67,11 +66,27 @@ def fake_result(candle_open: int, direction=Direction.BUY, validity=True):
     )
 
 
+def snapshot_from(result, now):
+    """A dashboard-shaped payload: the notifier reads only this, never a strategy directly."""
+    valid = result is not None and result.validity and result.direction in (
+        Direction.BUY, Direction.SELL)
+    live = now - (T0 + 3599) <= 60  # the test feed's last second is T0 + 3599
+    return {
+        "feed": {"state": "LIVE" if live else "STALE"},
+        "final_signal": {
+            "direction": result.direction.value if valid else None,
+            "failed_gate": None if valid else "coverage",
+            "minute_end": int(result.candle_timestamp.timestamp()) + 60 if valid else None,
+        },
+        "consensus": {"buy": 3, "sell": 0, "neutral": 2, "total_groups": 5, "threshold": 4},
+        "strategies": [{"name": "Strategy 1", "status": "AVAILABLE", "direction": "BUY"}],
+    }
+
+
 def notifier_for(conn, sender, now, monkeypatch, result):
-    monkeypatch.setattr(service, "evaluate_strategy_1", lambda *a, **k: result)
     clock = {"now": now}
     n = Notifier(conn, NotifyConfig(active_id=ASSET, expiry_seconds=180), sender,
-                 clock=lambda: clock["now"])
+                 snapshot=lambda t: snapshot_from(result, t), clock=lambda: clock["now"])
     return n, clock
 
 
@@ -184,7 +199,12 @@ def test_gives_up_after_max_attempts_without_recording(tmp_path, monkeypatch):
     n, _ = notifier_for(conn, sender, T0 + 3365, monkeypatch, fake_result(T0 + 3300))
     for _ in range(10):
         n.step()
-    assert conn.execute("SELECT COUNT(*) FROM telegram_deliveries").fetchone()[0] == 0
+    # Dead letter: the signal is kept as FAILED with its last error, so it is never retried
+    # and an operator can see it.
+    row = conn.execute("SELECT status, last_error, kind FROM telegram_deliveries").fetchone()
+    assert row[0] == "FAILED" and row[2] == "SIGNAL"
+    assert "simulated failure" in row[1]
+    assert len(sender.sent) == 0
     conn.close()
 
 

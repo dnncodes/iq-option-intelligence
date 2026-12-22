@@ -85,7 +85,8 @@ if (-not (Test-Path (Join-Path $frontendDir "node_modules"))) {
     throw "Frontend is not set up. Run: cd frontend; npm install"
 }
 if (Test-Path $pidFile) {
-    throw "Already running. Stop it first with: .\scripts\dev.ps1 -Stop"
+    Write-Host "Already running. Stop it first with: .\scripts\dev.ps1 -Stop" -ForegroundColor Red
+    exit 1  # not a throw: the trap below would stop the services that are running
 }
 if ($Record) {
     # Check that the key is present without printing its value.
@@ -105,11 +106,24 @@ if ($Notify) {
 
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 
+# Port ownership, checked BEFORE the trap below: refuse to start when another process already holds
+# the API port. Stopping here would not touch anything, so already-running services stay up.
+$listener = Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue |
+    Select-Object -First 1
+if ($listener) {
+    $owner = Get-CimInstance Win32_Process -Filter "ProcessId=$($listener.OwningProcess)" `
+        -ErrorAction SilentlyContinue
+    Write-Host ("Port 8000 is already in use by PID $($listener.OwningProcess) " +
+                "($($owner.ExecutablePath)). Run .\scripts\dev.ps1 -Stop first.") -ForegroundColor Red
+    exit 1
+}
+
 # Every PID is saved the moment its process starts, so -Stop always finds everything. If anything
 # fails after this point, what was already started is stopped, never left running unseen.
 $state = @{}
 function Save-State { $state | ConvertTo-Json | Set-Content -Path $pidFile -Encoding utf8 }
-trap { Write-Host "Start failed: $_" -ForegroundColor Red; Stop-Services; break }
+# Only what this run started is stopped on failure; $state exists only once startup begins.
+trap { Write-Host "Start failed: $_" -ForegroundColor Red; if ($state) { Stop-Services }; break }
 
 $api = Start-Process -FilePath $python `
     -ArgumentList "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000" `

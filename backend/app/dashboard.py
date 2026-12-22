@@ -17,19 +17,21 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
-from app.config import sqlite_path
+from app import shadow_store
+from app.config import get_settings, sqlite_path
 from app.contracts.models import TIMEFRAME_SECONDS, Candle, Direction, StrategyResult
 from app.evaluation.defaults import QUALITY
 from app.evaluation.replay import history_summary
 from app.evaluation.stats import Summary
 from app.market.candles import SecondBar, SecondBarStore, aggregate
+from app.strategies.fibo_levels import ANCHOR_SPAN_SECONDS, fibo_view
 from app.strategies.live import LIVE_MODULES, last_minute_direction
 from app.strategies.strategy_1 import Strategy1Template
 
 STRATEGY_IDS = tuple(f"strategy_{i}" for i in range(1, 8))
 STRATEGY_NAMES = {
     "strategy_1": "Moving-average crossover (EvertonScript)",
-    "strategy_2": "ASSALTANDO A IQ1",
+    "strategy_2": "FIBO REI DAS BINARIAS (higher-timeframe Fibonacci levels)",
     "strategy_3": "King",
     "strategy_4": "Setup CIRCULO Pro",
     "strategy_5": "Trader Price 2024",
@@ -131,7 +133,7 @@ def evaluate_strategy_1(conn: sqlite3.Connection, active_id: int,
         return None
     span = TIMEFRAME_SECONDS[timeframe]
     bars = _bars_since(conn, active_id, last - STRATEGY_1_WINDOW * span - span)
-    store = SecondBarStore(max_seconds=len(bars) + 10)
+    store = SecondBarStore(max_seconds=max(len(bars) + 10, 60))
     for b in bars:
         store.add(b)
     candles: list[Candle] = aggregate(store, active_id, timeframe, last + 1)
@@ -141,8 +143,16 @@ def evaluate_strategy_1(conn: sqlite3.Connection, active_id: int,
 
 # Strategies that read the same price pattern. Telemetry shows the group; the consensus counts
 # each strategy once (see the module note on correlated votes).
-STRATEGY_GROUP = {"strategy_1": "ma_cross", "strategy_3": "king", "strategy_4": "engulfing",
-                  "strategy_5": "td_count", "strategy_6": "engulfing", "strategy_7": "engulfing"}
+# Five independent groups. Strategy 2 is a structural Fibonacci-level factor, not an average, so it
+# does not share a group with the moving-average crossover of strategy 1.
+STRATEGY_GROUP = {"strategy_1": "ma_cross", "strategy_2": "fibo_levels", "strategy_3": "king",
+                  "strategy_4": "engulfing", "strategy_5": "td_count", "strategy_6": "engulfing",
+                  "strategy_7": "engulfing"}
+# Nothing is proposed now: strategy 2 is the FIBO specification the owner supplied.
+PROPOSED: frozenset[str] = frozenset()
+MAX_OPPOSING_GROUPS = 1  # two or more groups on the other side veto a consensus
+# Gate names, in the order they are checked. The first failing gate is reported.
+GATES = ("feed_live", "coverage", "consensus", "no_strong_veto", "combined_sample")
 # Equal weights until a validated weighting exists. Recorded in every response.
 EQUAL_WEIGHT = 1.0
 MIN_COVERAGE = 6  # of 7 strategies must be available before any consensus is reported
@@ -152,7 +162,8 @@ SCORE = {"BUY": 1, "SELL": -1, "NEUTRAL": 0}
 def _telemetry(strategy_id: str, direction: str | None) -> dict[str, Any]:
     """Raw score, weight and group for one strategy. Score is None when no direction exists."""
     return {"group": STRATEGY_GROUP.get(strategy_id), "weight": EQUAL_WEIGHT,
-            "score": SCORE.get(direction) if direction else None}
+            "score": SCORE.get(direction) if direction else None,
+            "proposed": strategy_id in PROPOSED}
 
 
 def strategy_1_status(conn: sqlite3.Connection | None, active_id: int,
@@ -169,9 +180,77 @@ def strategy_1_status(conn: sqlite3.Connection | None, active_id: int,
     return {**base, "status": STATUS_INSUFFICIENT, "reason": reason}
 
 
-STRATEGY_2_REASON = ("not implemented: the averages list was never supplied "
-                     "(see docs/strategies/strategy_2.md)")
-LIVE_MINUTES = 90  # history read for the families; the longest rule needs 22 minutes
+# History read for the families. Strategy 2's trend average needs 200 minutes, so the window is
+# longer than any other rule; the shorter rules simply use the tail they need.
+LIVE_MINUTES = 300
+
+
+# One cached daily-candle list per asset, valid for the UTC day it was built on. Closed days do
+# not change within a day, so the anchor is rebuilt only at the 00:00 UTC rollover.
+_DAILY_CACHE: dict[int, tuple[str, list[Candle]]] = {}
+_DAILY_LOCK = threading.Lock()
+
+
+def _daily_candles(conn: sqlite3.Connection, active_id: int) -> list[Candle]:
+    """UTC daily candles for the anchor. Only closed days are returned, so the day still
+    forming is never an anchor."""
+    last = _last_second(conn, active_id)
+    if last is None:
+        return []
+    day = datetime.fromtimestamp(last, tz=UTC).date().isoformat()
+    with _DAILY_LOCK:
+        hit = _DAILY_CACHE.get(active_id)
+        if hit is not None and hit[0] == day:
+            return hit[1]
+    # Three days of seconds: the anchor is the previous complete day, the rest is margin.
+    bars = _bars_since(conn, active_id, last - 3 * ANCHOR_SPAN_SECONDS)
+    store = SecondBarStore(max_seconds=max(len(bars) + 10, 60))
+    for b in bars:
+        store.add(b)
+    candles = aggregate(store, active_id, "D1", last + 1)
+    with _DAILY_LOCK:
+        _DAILY_CACHE[active_id] = (day, candles)
+    return candles
+
+
+def _last_closed_minute_end(minute_history: Sequence[Candle]) -> int | None:
+    """End epoch of the last complete one-minute candle: the minute the final signal judges."""
+    done = [c for c in minute_history if c.is_complete]
+    return int(done[-1].close_time.timestamp()) if done else None
+
+
+def fibo_status(minute_candles: Sequence[Candle] | None, daily: Sequence[Candle],
+                timeframe: str) -> dict[str, Any]:
+    """Strategy 2 (FIBO REI DAS BINARIAS) on the latest closed minute, with its anchor day."""
+    base = {"strategy_id": "strategy_2", "name": STRATEGY_NAMES["strategy_2"],
+            "direction": None, "reason": None, **_telemetry("strategy_2", None)}
+    if timeframe != "M1":
+        return {**base, "status": STATUS_INSUFFICIENT,
+                "reason": "defined on one-minute candles; select M1"}
+    if not minute_candles:
+        return {**base, "status": STATUS_INSUFFICIENT, "reason": "no stored bars yet"}
+    view = fibo_view(minute_candles, daily)
+    if view.status == "AVAILABLE":
+        return {**base, "status": STATUS_AVAILABLE, "direction": view.direction,
+                "reason": view.reason, **_telemetry("strategy_2", view.direction),
+                "fired": list(view.touched)}
+    return {**base, "status": STATUS_INSUFFICIENT, "reason": view.reason}
+
+
+GAP_WINDOW_SECONDS = 3600
+
+
+def _gap_telemetry(conn: sqlite3.Connection | None, active_id: int) -> dict[str, Any]:
+    """Missing seconds inside the last hour of recorded data: the evidence behind warm-up resets."""
+    empty = {"window_seconds": GAP_WINDOW_SECONDS, "gap_count": 0, "max_gap_seconds": 0,
+             "missing_seconds": 0}
+    last = None if conn is None else _last_second(conn, active_id)
+    if last is None:
+        return empty
+    seconds = [b.second for b in _bars_since(conn, active_id, last - GAP_WINDOW_SECONDS)]
+    gaps = [b - a - 1 for a, b in zip(seconds, seconds[1:], strict=False) if b - a > 1]
+    return {"window_seconds": GAP_WINDOW_SECONDS, "gap_count": len(gaps),
+            "max_gap_seconds": max(gaps, default=0), "missing_seconds": sum(gaps)}
 
 
 def _minute_candles(conn: sqlite3.Connection, active_id: int) -> list[Candle]:
@@ -180,10 +259,11 @@ def _minute_candles(conn: sqlite3.Connection, active_id: int) -> list[Candle]:
     if last is None:
         return []
     bars = _bars_since(conn, active_id, last - LIVE_MINUTES * 60 - 60)
-    store = SecondBarStore(max_seconds=len(bars) + 10)
+    store = SecondBarStore(max_seconds=max(len(bars) + 10, 60))
     for b in bars:
         store.add(b)
-    return aggregate(store, active_id, "M1", last + 1)
+    coverage = get_settings().minute_min_coverage_seconds
+    return aggregate(store, active_id, "M1", last + 1, min_coverage=coverage)
 
 
 def family_status(candles: Sequence[Candle] | None, timeframe: str,
@@ -208,10 +288,9 @@ def family_status(candles: Sequence[Candle] | None, timeframe: str,
 
 
 def _not_implemented(strategy_id: str) -> dict[str, Any]:
-    reason = STRATEGY_2_REASON if strategy_id == "strategy_2" else \
-        "report only; no template loaded (see docs/strategies)"
     return {"strategy_id": strategy_id, "name": STRATEGY_NAMES[strategy_id],
-            "status": STATUS_NOT_IMPLEMENTED, "direction": None, "reason": reason,
+            "status": STATUS_NOT_IMPLEMENTED, "direction": None,
+            "reason": "report only; no template loaded (see docs/strategies)",
             **_telemetry(strategy_id, None)}
 
 
@@ -232,10 +311,10 @@ def _group_directions(available: Sequence[dict[str, Any]]) -> dict[str, str]:
     return out
 
 
-def consensus(strategies: Sequence[dict[str, Any]], threshold: int) -> dict[str, Any]:
-    """Overall direction only when at least `threshold` correlation groups agree and win.
-
-    `threshold` counts groups, not strategies: see _group_directions.
+def consensus(strategies: Sequence[dict[str, Any]], threshold: int,
+              max_opposing: int = MAX_OPPOSING_GROUPS) -> dict[str, Any]:
+    """Overall direction only when `threshold` correlation groups agree and at most
+    `max_opposing` groups oppose. Counts are groups, not strategies: see _group_directions.
     """
     available = [s for s in strategies if s["status"] == STATUS_AVAILABLE]
     group_votes = _group_directions(available)
@@ -249,34 +328,45 @@ def consensus(strategies: Sequence[dict[str, Any]], threshold: int) -> dict[str,
     if coverage < MIN_COVERAGE:
         reason = (f"only {coverage} of {len(STRATEGY_IDS)} strategies available; "
                   f"{MIN_COVERAGE} needed before a consensus is reported")
-    elif best >= threshold and buy != sell:
+    elif best >= threshold and buy != sell and min(buy, sell) <= max_opposing:
         direction = "BUY" if buy > sell else "SELL"
         state = "CONSENSUS"
     score_sum = sum(SCORE[d] for d in group_votes.values())
     return {"state": state, "direction": direction, "buy": buy, "sell": sell,
             "neutral": counts.get("NEUTRAL", 0), "available": coverage,
-            "total": len(STRATEGY_IDS), "threshold": threshold, "reason": reason,
+            "total": len(STRATEGY_IDS), "total_groups": len(set(STRATEGY_GROUP.values())),
+            "threshold": threshold, "reason": reason,
             "min_coverage": MIN_COVERAGE, "score_sum": score_sum,
-            "groups": group_votes, "unit": "correlation group"}
+            "max_opposing": max_opposing, "groups": group_votes, "unit": "correlation group"}
 
 
 def probability_block(conn: sqlite3.Connection | None, active_id: int,
                       expiration: str) -> dict[str, Any]:
-    """The final signal has no validated history yet, so no probability is reported."""
-    if conn is None:
-        decided = 0
-    else:
-        summary = cached_history_summary(conn, active_id, expiration_seconds(expiration))
-        decided = summary.decided
-    if decided < MIN_DECIDED_FOR_PROBABILITY:
-        reason = (f"not validated: {decided} decided Strategy 1 trades at {expiration}, "
-                  f"{MIN_DECIDED_FOR_PROBABILITY} required")
-    else:
-        reason = ("not validated: no history exists yet for combined (consensus) signals; "
-                  "Strategy 1 history alone does not describe the final signal")
-    # "statistic" names what a future non-null value would mean, so a point estimate can never
-    # be displayed as a probability. Only a lower confidence bound may be reported.
-    return {"value": None, "statistic": "lower_95_bound", "reason": reason,
+    """The combined_sample gate: a lower 95% bound from SHADOW trades of the final signal.
+
+    Reported only when at least MIN_DECIDED decided shadow trades exist at this expiry AND the
+    lower bound of the win rate clears the payout breakeven. Otherwise the value is None, so the
+    gate stays closed. The key `strategy_1_decided` is kept for the API contract; it now counts
+    the shadow trades at this expiry.
+    """
+    expiry = expiration_seconds(expiration)
+    payout = get_settings().paper_payout
+    decided, wins = (0, 0) if conn is None else shadow_store.decided_counts(conn, active_id, expiry)
+    needed = shadow_store.MIN_DECIDED
+    if decided < needed:
+        return {"value": None, "statistic": "lower_95_bound",
+                "reason": f"not validated: {decided} decided shadow trades at {expiration}, "
+                          f"{needed} required",
+                "strategy_1_decided": decided}
+    lower = shadow_store.wilson_lower(wins, decided)
+    breakeven = shadow_store.breakeven(payout)
+    if lower <= breakeven:
+        return {"value": None, "statistic": "lower_95_bound",
+                "reason": f"not validated: lower 95% bound {lower:.3f} does not clear the "
+                          f"breakeven {breakeven:.3f} at payout {payout:.2f}",
+                "strategy_1_decided": decided}
+    return {"value": lower, "statistic": "lower_95_bound",
+            "reason": f"lower 95% bound {lower:.3f} clears the breakeven {breakeven:.3f}",
             "strategy_1_decided": decided}
 
 
@@ -303,33 +393,87 @@ def catalogue_block(conn: sqlite3.Connection | None, active_id: int) -> dict[str
             "last_distinct_closes": row[3], "last_scanned_at": row[4]}
 
 
+def validation_gates(feed: dict[str, Any], agreement: dict[str, Any],
+                     probability: dict[str, Any], threshold: int) -> list[dict[str, Any]]:
+    """Each gate with its result and the reason. A final direction needs every gate to pass."""
+    # Counted whether or not a direction exists: a veto is exactly "both sides have groups".
+    opposing = min(agreement["buy"], agreement["sell"])
+    return [
+        {"name": "feed_live", "passed": feed["state"] == "LIVE",
+         "detail": f"feed {feed['state'].lower()}"},
+        {"name": "coverage", "passed": agreement["available"] >= MIN_COVERAGE,
+         "detail": f"{agreement['available']} of {len(STRATEGY_IDS)} strategies available; "
+                   f"{MIN_COVERAGE} needed"},
+        {"name": "consensus", "passed": agreement["state"] == "CONSENSUS",
+         "detail": f"{agreement['buy']} buy and {agreement['sell']} sell groups; "
+                   f"{threshold} must agree"},
+        {"name": "no_strong_veto", "passed": opposing <= agreement["max_opposing"],
+         "detail": f"{opposing} opposing group(s); at most {agreement['max_opposing']} allowed"},
+        {"name": "combined_sample", "passed": probability["value"] is not None,
+         "detail": probability["reason"]},
+    ]
+
+
+def _shadow_block(conn: sqlite3.Connection | None, active_id: int,
+                  now_epoch: int) -> dict[str, Any]:
+    """Progress toward the combined_sample gate, per expiry, plus candidate frequency.
+
+    `signals_per_15m` counts candidates that passed every gate except combined_sample, in the 15
+    minutes before now. It is a rate of candidates, not of trades, and it is zero when unknown.
+    """
+    payout = get_settings().paper_payout
+    needed = shadow_store.MIN_DECIDED
+    if conn is None:
+        return {"required_decided": needed, "per_expiry": {}, "signals_per_15m": 0,
+                "payout": payout}
+    stats = shadow_store.stats(conn, active_id, payout)
+    per_expiry = {}
+    for expiry, s in stats.items():
+        per_expiry[f"{expiry // 60}m"] = {
+            "decided": s["decided"], "pending": s["pending"], "wins": s["wins"],
+            "win_rate": s["win_rate"], "win_rate_lower_95": s["win_rate_lower_95"],
+            "breakeven": s["breakeven"], "progress": s["progress"],
+        }
+    try:
+        recent = conn.execute(
+            "SELECT COUNT(DISTINCT signal_second) FROM shadow_trades "
+            "WHERE asset_id = ? AND expiry_s = 180 AND signal_second >= ?",
+            (active_id, now_epoch - 900)).fetchone()[0]
+    except sqlite3.OperationalError:
+        recent = 0
+    return {"required_decided": needed, "per_expiry": per_expiry,
+            "signals_per_15m": int(recent), "payout": payout}
+
+
 def build_dashboard(conn: sqlite3.Connection | None, active_id: int, timeframe: str,
-                    expiration: str, now_epoch: int, threshold: int) -> dict[str, Any]:
+                    expiration: str, now_epoch: int, threshold: int,
+                    max_opposing: int = MAX_OPPOSING_GROUPS) -> dict[str, Any]:
     if timeframe not in TIMEFRAME_SECONDS:
         raise ValueError(f"unsupported timeframe {timeframe!r}")
     feed = feed_status(conn, active_id, now_epoch)
     s1 = strategy_1_status(conn, active_id, timeframe)
     minute_history = _minute_candles(conn, active_id) if conn is not None else []
-    strategies = [s1] + [
+    daily = _daily_candles(conn, active_id) if conn is not None else []
+    strategies = [s1, fibo_status(minute_history, daily, timeframe)] + [
         family_status(minute_history, timeframe, sid) if sid in LIVE_MODULES
         else _not_implemented(sid)
-        for sid in STRATEGY_IDS[1:]
+        for sid in STRATEGY_IDS[2:]
     ]
-    agreement = consensus(strategies, threshold)
-    # A consensus built on bars that stopped arriving is not a current signal.
-    live = feed["state"] == "LIVE"
+    agreement = consensus(strategies, threshold, max_opposing)
     probability = probability_block(conn, active_id, expiration)
-    # A final direction needs a validated probability for the combined signal. None exists yet,
-    # so a consensus is shown in the consensus block but never as a final BUY or SELL.
-    validated = probability["value"] is not None
-    if agreement["direction"] is None:
-        final_direction, final_state = None, agreement["state"]
-    elif not live:
-        final_direction, final_state = None, "FEED_NOT_LIVE"
-    elif not validated:
-        final_direction, final_state = None, "NOT_VALIDATED"
+    gates = validation_gates(feed, agreement, probability, threshold)
+    failed = next((g["name"] for g in gates if not g["passed"]), None)
+    # The final direction is shown only when every gate passes. Otherwise the first failing gate
+    # is named, so the reader sees the specific reason and never a generic label.
+    final_direction = agreement["direction"] if failed is None else None
+    if failed is None:
+        final_state = "CONSENSUS"
+    elif failed == "feed_live":
+        final_state = "FEED_NOT_LIVE"
+    elif failed in ("coverage", "consensus", "no_strong_veto"):
+        final_state = "NO_CONSENSUS"
     else:
-        final_direction, final_state = agreement["direction"], "CONSENSUS"
+        final_state = "NOT_VALIDATED"
     # Top five needs five assets with results; only one asset is evaluated today.
     evaluated_assets = 1 if s1["status"] == STATUS_AVAILABLE else 0
     return {
@@ -340,10 +484,15 @@ def build_dashboard(conn: sqlite3.Connection | None, active_id: int, timeframe: 
         "feed": feed,
         "strategies": strategies,
         "consensus": agreement,
+        "gaps": _gap_telemetry(conn, active_id),
+        "shadow": _shadow_block(conn, active_id, now_epoch),
         "final_signal": {
             "direction": final_direction,
             "state": final_state,
             "probability": probability,
+            "failed_gate": failed,
+            "gates": gates,
+            "minute_end": _last_closed_minute_end(minute_history),
         },
         "top_opportunities": {
             "items": [],

@@ -1,8 +1,9 @@
 """Decide what to post, post it once, and record every delivery.
 
 Rules:
-- A signal is the latest closed-minute Strategy 1 crossover that is BUY or SELL and
-  valid, while the feed is LIVE. Each signal has a unique key and is posted at most once.
+- The only signal source is the dashboard's final signal, the same snapshot the API serves.
+  A signal is posted only when its direction is BUY or SELL, every validation gate passes
+  (`failed_gate` is None), and the feed is LIVE. Each signal has a unique key, posted at most once.
 - A signal older than `max_signal_age_seconds` is skipped, never backfilled, so a
   restart cannot post old signals.
 - A result is posted once its expiry has passed and its prices are complete (or the
@@ -19,18 +20,19 @@ import time
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
-from app.contracts.models import TIMEFRAME_SECONDS, Direction
-from app.dashboard import evaluate_strategy_1, feed_status
 from app.evaluation.outcomes import Outcome, label
 from app.evaluation.outcomes import Signal as OutcomeSignal
 from app.market.candles import SecondBar
 from app.notify.messages import result_message, signal_message
 from app.notify.telegram import MAX_ATTEMPTS, TelegramError
-from app.strategies.strategy_1 import STRATEGY_NAME
 
 logger = logging.getLogger(__name__)
+
+# The combined signal's identity in the delivery log. It is not one strategy's name.
+COMBINED_ID = "combined"
+COMBINED_NAME = "Combined consensus (all validation gates passed)"
 
 
 class Sender(Protocol):
@@ -73,11 +75,13 @@ class Notifier:
         conn: sqlite3.Connection,
         config: NotifyConfig,
         sender: Sender | None,
+        snapshot: Callable[[int], dict[str, Any]],
         clock: Callable[[], float] = time.time,
     ) -> None:
         self._conn = conn
         self._cfg = config
         self._sender = sender
+        self._snapshot = snapshot  # now -> the dashboard payload: the single evaluation path
         self._clock = clock
         self._known: set[str] = set()        # keys handled in this process (dry or live)
         self._open: dict[str, Record] = {}   # dry-run signals awaiting a result
@@ -97,20 +101,20 @@ class Notifier:
     # -- signals -----------------------------------------------------------------
 
     def _post_signal(self, now: int) -> list[str]:
-        result = evaluate_strategy_1(self._conn, self._cfg.active_id, self._cfg.timeframe)
-        if result is None or not result.validity:
+        snap = self._snapshot(now)
+        fs = snap["final_signal"]
+        direction = fs["direction"]
+        minute_end = fs.get("minute_end")
+        # Fail closed: any failed gate, a feed that is not LIVE, or no direction posts nothing.
+        if (snap["feed"]["state"] != "LIVE" or fs["failed_gate"] is not None
+                or direction not in ("BUY", "SELL") or minute_end is None):
             return []
-        if result.direction not in (Direction.BUY, Direction.SELL):
-            return []
-        if feed_status(self._conn, self._cfg.active_id, now)["state"] != "LIVE":
-            return []
-        span = TIMEFRAME_SECONDS[self._cfg.timeframe]
         record = Record(
             instrument_id=self._cfg.active_id,
-            strategy_id=result.strategy_id,
-            signal_second=int(result.candle_timestamp.timestamp()) + span - 1,
+            strategy_id=COMBINED_ID,
+            signal_second=int(minute_end) - 1,
             expiry_seconds=self._cfg.expiry_seconds,
-            direction=result.direction.value,
+            direction=direction,
         )
         if self._already_posted(record.signal_key):
             return []
@@ -118,11 +122,27 @@ class Notifier:
             logger.info("skipped stale signal %s (not backfilled)", record.signal_key)
             return []
         text = signal_message(
-            instrument=self._symbol(), strategy_name=STRATEGY_NAME,
+            instrument=self._symbol(), strategy_name=COMBINED_NAME,
             direction=record.direction, expiry_seconds=record.expiry_seconds,
             signal_second=record.signal_second,
+            groups=_groups_line(snap["consensus"]), breakdown=_breakdown(snap["strategies"]),
         )
         return self._deliver(record, record.signal_key, "SIGNAL", None, text)
+
+    def _record_failure(self, record: Record, key: str, kind: str, outcome: Outcome | None,
+                        error: str) -> None:
+        """Dead letter: a delivery that exhausted its retries is kept, marked FAILED."""
+        self._conn.execute(
+            """INSERT INTO telegram_deliveries (delivery_key, kind, instrument_id, strategy_id,
+               signal_second, expiry_seconds, direction, outcome, telegram_message_id,
+               status, last_error)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 'FAILED', ?)""",
+            (key, kind, record.instrument_id, record.strategy_id, record.signal_second,
+             record.expiry_seconds, record.direction,
+             None if outcome is None else outcome.value, error[:500]),
+        )
+        self._known.add(key)
+
 
     # -- results -----------------------------------------------------------------
 
@@ -141,7 +161,7 @@ class Notifier:
             entry = bars.get(record.signal_second + 1)
             exit_bar = bars.get(exit_second)
             text = result_message(
-                instrument=self._symbol(), strategy_name=STRATEGY_NAME,
+                instrument=self._symbol(), strategy_name=COMBINED_NAME,
                 direction=record.direction, expiry_seconds=record.expiry_seconds,
                 signal_second=record.signal_second, outcome=labelled.outcome,
                 entry_price=entry.open if entry else None,
@@ -172,7 +192,9 @@ class Notifier:
             logger.warning("Telegram delivery failed for %s (attempt %d of %d): %s",
                            key, self._attempts[key], MAX_ATTEMPTS, exc)
             if self._attempts[key] >= MAX_ATTEMPTS:
-                logger.error("giving up on %s after %d attempts", key, MAX_ATTEMPTS)
+                logger.error("giving up on %s after %d attempts; last error: %s",
+                             key, MAX_ATTEMPTS, exc)
+                self._record_failure(record, key, kind, outcome, str(exc))
             return []
         self._conn.execute(
             """INSERT INTO telegram_deliveries (delivery_key, kind, instrument_id, strategy_id,
@@ -203,7 +225,7 @@ class Notifier:
         rows = self._conn.execute(
             """SELECT d.instrument_id, d.strategy_id, d.signal_second, d.expiry_seconds, d.direction
                FROM telegram_deliveries d
-               WHERE d.kind = 'SIGNAL' AND d.instrument_id = ?
+               WHERE d.kind = 'SIGNAL' AND d.status = 'SENT' AND d.instrument_id = ?
                  AND NOT EXISTS (
                    SELECT 1 FROM telegram_deliveries r
                    WHERE r.kind = 'RESULT' AND r.instrument_id = d.instrument_id
@@ -232,6 +254,18 @@ class Notifier:
         return str(row[0]) if row else str(self._cfg.active_id)
 
 
+def _groups_line(consensus: dict[str, Any]) -> str:
+    return (f"{consensus['buy']} buy, {consensus['sell']} sell, {consensus['neutral']} neutral "
+            f"of {consensus['total_groups']} groups; {consensus['threshold']} must agree")
+
+
+def _breakdown(strategies: list[dict[str, Any]]) -> tuple[str, ...]:
+    return tuple(
+        f"{s['name']}: {s['status'].lower()}" + ("" if s["direction"] is None
+                                                  else f", {s['direction']}")
+        for s in strategies)
+
+
 def run_forever(notifier: Notifier, poll_seconds: float,
                 sleep: Callable[[float], None] = time.sleep) -> None:
     while True:
@@ -240,4 +274,6 @@ def run_forever(notifier: Notifier, poll_seconds: float,
         except sqlite3.Error as exc:
             # The recorder writes the same database; a busy moment must not stop posting.
             logger.warning("database unavailable (%s); retrying", type(exc).__name__)
+        except Exception:  # noqa: BLE001 - one bad pass must never stop the notifier
+            logger.exception("notifier pass failed; continuing")
         sleep(poll_seconds)

@@ -102,7 +102,7 @@ describe('routing', () => {
 
 describe('gauge', () => {
   const base = { state: 'NO_CONSENSUS' as const, direction: null, buy: 0, sell: 0, neutral: 0,
-    available: 0, total: 7, threshold: 5 }
+    available: 0, total: 7, total_groups: 5, threshold: 5 }
 
   it('has no reading when no strategy produced a result', () => {
     expect(balance(base)).toBeNull()

@@ -96,6 +96,7 @@ def aggregate(
     instrument_id: int,
     timeframe: Timeframe,
     now_second: int,
+    min_coverage: int | None = None,
 ) -> list[Candle]:
     """Aggregate stored seconds into candles for closed buckets only.
 
@@ -114,7 +115,9 @@ def aggregate(
         members = [store.get(s) for s in range(bucket, bucket + span)]
         present = [b for b in members if b is not None]
         if present:
-            complete = len(present) == span
+            # Strict (None): every second must be present. Otherwise at least min_coverage.
+            complete = (len(present) == span if min_coverage is None
+                        else len(present) >= min_coverage)
             # Candle maths over the seconds we actually have, in time order.
             ordered = sorted(present, key=lambda b: b.second)
             volumes = [b.volume for b in ordered if b.volume is not None]
