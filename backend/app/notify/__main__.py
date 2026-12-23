@@ -50,12 +50,17 @@ def main(argv: list[str] | None = None) -> int:
             bot.close()
         return 0
 
+    mode = settings.telegram_mode
     sender = None
-    if settings.telegram_enabled:
+    if mode == "off":
+        logging.getLogger(__name__).warning(
+            "TELEGRAM_MODE=off: nothing is posted to Telegram.")
+    elif settings.telegram_enabled:
         sender = TelegramBot(token, settings.telegram_chat_id)
     else:
         logging.getLogger(__name__).warning(
             "DRY RUN: TELEGRAM_ENABLED is not true. Messages are logged, not posted.")
+    logging.getLogger(__name__).info("TELEGRAM_MODE=%s, posting=%s", mode, sender is not None)
 
     conn = sqlite3.connect(str(sqlite_path(settings.database_url)), isolation_level=None,
                            timeout=10)
@@ -71,7 +76,7 @@ def main(argv: list[str] | None = None) -> int:
         notifier = Notifier(conn, NotifyConfig(
             active_id=EUR_USD.active_id,
             expiry_seconds=expiration_seconds(expiration),
-        ), sender, snapshot)
+        ), sender, snapshot, mode=mode)
         if args.once:
             notifier.step()
         else:

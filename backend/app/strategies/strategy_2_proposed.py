@@ -1,4 +1,11 @@
-"""PROPOSED Strategy 2 averages: the source's families with a labelled, proposed average type.
+"""QUARANTINED LEGACY VARIANT. Not the live Strategy 2.
+
+The live Strategy 2 is FIBO REI DAS BINARIAS (app.strategies.fibo_levels), shown on the
+dashboard. This module is kept only so the paper-trading history that stored its
+`proposed` flag stays readable. It is not counted in the dashboard consensus or the final
+signal. The emitter still evaluates it, and its candidates carry `family_is_proposed`.
+
+PROPOSED Strategy 2 averages: the source's families with a labelled, proposed average type.
 
 Why this module exists: the owner's source indexes a moving-average list (`averages.titles`) that
 was never supplied, so the registered Strategy 2 stays BLOCKED (app.strategies.strategy_2). The

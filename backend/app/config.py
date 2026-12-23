@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     telegram_bot_token: SecretStr | None = None
     telegram_chat_id: str | None = None
     telegram_expiration: Literal["1m", "2m", "3m", "5m", "10m", "15m"] = "3m"
+    # off: log only. validated_only: VALIDATED signals only. guaranteed_15m: VALIDATED at once,
+    # plus one ADVISORY (Best Available | Unvalidated) every 14 minutes on a LIVE feed.
+    telegram_mode: Literal["off", "validated_only", "guaranteed_15m"] = "validated_only"
 
     # Paper-money account (simulated; never connected to a broker). The payout is an
     # assumption: no broker payout has been verified, and results are labelled that way.

@@ -10,10 +10,14 @@ Rules:
   grace period has run out, in which case it is posted as NO RESULT).
 - In dry-run (no sender) nothing is written to the database and nothing is sent; the
   decisions are logged instead.
+- Modes (TELEGRAM_MODE): off posts nothing. validated_only posts VALIDATED signals only.
+  guaranteed_15m also posts one ADVISORY signal when no signal has been emitted for 14 minutes
+  on a LIVE feed. Advisory signals are recorded only in shadow_advisory, never in shadow_trades.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import sqlite3
 import time
@@ -22,10 +26,19 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from app import shadow_store
+from app.advisory import (
+    ADVISORY,
+    CADENCE_SECONDS,
+    VALIDATED,
+    CadenceStore,
+    Candidate,
+    advisory_due,
+)
 from app.evaluation.outcomes import Outcome, label
 from app.evaluation.outcomes import Signal as OutcomeSignal
 from app.market.candles import SecondBar
-from app.notify.messages import result_message, signal_message
+from app.notify.messages import advisory_message, result_message, signal_message
 from app.notify.telegram import MAX_ATTEMPTS, TelegramError
 
 logger = logging.getLogger(__name__)
@@ -77,31 +90,47 @@ class Notifier:
         sender: Sender | None,
         snapshot: Callable[[int], dict[str, Any]],
         clock: Callable[[], float] = time.time,
+        mode: str = "validated_only",
     ) -> None:
+        if mode not in ("off", "validated_only", "guaranteed_15m"):
+            raise ValueError(f"unknown TELEGRAM_MODE {mode!r}")
         self._conn = conn
         self._cfg = config
         self._sender = sender
         self._snapshot = snapshot  # now -> the dashboard payload: the single evaluation path
         self._clock = clock
+        self._mode = mode
         self._known: set[str] = set()        # keys handled in this process (dry or live)
         self._open: dict[str, Record] = {}   # dry-run signals awaiting a result
         self._attempts: Counter[str] = Counter()
+        # Dry run writes nothing, so the cadence timer lives in memory there.
+        self._cadence = CadenceStore(conn if sender is not None else None)
+        self._advisory_failures = 0
+        # Guards a resend if the database write fails after a successful send.
+        self._advisory_sent_at: int | None = None
 
     @property
     def live(self) -> bool:
         return self._sender is not None
 
     def step(self) -> list[str]:
-        """One pass: post a fresh signal if there is one, then any due results."""
+        """One pass: post a fresh signal, then the 15-minute advisory if it is due, then results."""
         now = int(self._clock())
-        messages = self._post_signal(now)
+        snap = self._snapshot(now)
+        messages: list[str] = []
+        if self._mode != "off":
+            signal = self._post_signal(now, snap)
+            if signal:
+                self._cadence.mark(now, VALIDATED)
+            messages += signal
+        if self._mode == "guaranteed_15m":
+            messages += self._post_advisory(now, snap)
         messages += self._post_results(now)
         return messages
 
     # -- signals -----------------------------------------------------------------
 
-    def _post_signal(self, now: int) -> list[str]:
-        snap = self._snapshot(now)
+    def _post_signal(self, now: int, snap: dict[str, Any]) -> list[str]:
         fs = snap["final_signal"]
         direction = fs["direction"]
         minute_end = fs.get("minute_end")
@@ -128,6 +157,66 @@ class Notifier:
             groups=_groups_line(snap["consensus"]), breakdown=_breakdown(snap["strategies"]),
         )
         return self._deliver(record, record.signal_key, "SIGNAL", None, text)
+
+    def _post_advisory(self, now: int, snap: dict[str, Any]) -> list[str]:
+        """Tier 2: the best available candidate once the 14-minute timer has run on a LIVE feed."""
+        if snap["feed"]["state"] != "LIVE":
+            return []
+        last = self._cadence.last()
+        if last is None:
+            self._cadence.mark(now, "START")  # the timer starts on the first LIVE observation
+            logger.info("advisory timer started at %s", now)
+            return []
+        if self._advisory_sent_at is not None and now - self._advisory_sent_at < CADENCE_SECONDS:
+            return []  # already sent this window in this process
+        candidate = advisory_due(snap, last[0], now)
+        if candidate is None:
+            if now - last[0] >= CADENCE_SECONDS:
+                # Due, but nothing to report: no strategy has a direction. Logged, never invented.
+                logger.warning("advisory due but no directional evidence; timer keeps running")
+            return []
+        text = self._advisory_text(candidate, snap)
+        return self._deliver_advisory(now, candidate, snap, text)
+
+    def _advisory_text(self, cand: Candidate, snap: dict[str, Any]) -> str:
+        expiry = self._cfg.expiry_seconds
+        per = snap["shadow"]["per_expiry"].get(f"{expiry // 60}m", {})
+        return advisory_message(
+            instrument=self._symbol(), direction=cand.direction, expiry_seconds=expiry,
+            signal_second=cand.signal_second, agreeing_groups=cand.agreeing_groups,
+            opposing_groups=cand.opposing_groups, total_groups=cand.total_groups,
+            active_strategies=cand.active_strategies, missing_gates=cand.missing_gates,
+            tie_break=cand.tie_break, decided=int(per.get("decided", 0)),
+            required=shadow_store.MIN_DECIDED)
+
+    def _deliver_advisory(self, now: int, cand: Candidate, snap: dict[str, Any],
+                          text: str) -> list[str]:
+        if self._sender is None:
+            logger.info("DRY RUN ADVISORY %s %s (nothing sent)", cand.direction, cand.signal_second)
+            return [text]
+        try:
+            self._sender.send(text)
+        except TelegramError as exc:
+            self._advisory_failures += 1
+            logger.warning("advisory delivery failed (attempt %d of %d): %s",
+                           self._advisory_failures, MAX_ATTEMPTS, exc)
+            if self._advisory_failures >= MAX_ATTEMPTS:
+                logger.error("giving up on this advisory window; next window at 14 minutes")
+                self._cadence.mark(now, "FAILED")
+                self._advisory_failures = 0
+            return []
+        self._advisory_failures = 0
+        self._advisory_sent_at = now
+        groups_json = json.dumps({
+            "tier": ADVISORY, "missing_gates": list(cand.missing_gates),
+            "agreeing_groups": cand.agreeing_groups, "opposing_groups": cand.opposing_groups,
+            "tie_break": cand.tie_break, "groups": snap["consensus"]["groups"],
+        }, sort_keys=True)
+        shadow_store.record(self._conn, self._cfg.active_id, cand.direction,
+                            cand.signal_second, groups_json, kind="advisory")
+        self._cadence.mark(now, ADVISORY)
+        logger.info("posted ADVISORY %s at %s", cand.direction, cand.signal_second)
+        return [text]
 
     def _record_failure(self, record: Record, key: str, kind: str, outcome: Outcome | None,
                         error: str) -> None:

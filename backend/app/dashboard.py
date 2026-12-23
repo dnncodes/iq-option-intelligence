@@ -18,6 +18,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from app import shadow_store
+from app.advisory import cadence_block
 from app.config import get_settings, sqlite_path
 from app.contracts.models import TIMEFRAME_SECONDS, Candle, Direction, StrategyResult
 from app.evaluation.defaults import QUALITY
@@ -487,7 +488,15 @@ def _shadow_block(conn: sqlite3.Connection | None, active_id: int,
             (active_id, now_epoch - 900)).fetchone()[0]
     except sqlite3.OperationalError:
         recent = 0
+    advisory = {}
+    for expiry, s in shadow_store.stats(conn, active_id, payout, kind="advisory").items():
+        advisory[f"{expiry // 60}m"] = {
+            "decided": s["decided"], "pending": s["pending"], "wins": s["wins"],
+            "win_rate": s["win_rate"], "win_rate_lower_95": s["win_rate_lower_95"],
+            "breakeven": s["breakeven"], "progress": s["progress"],
+        }
     return {"required_decided": needed, "per_expiry": per_expiry,
+            "advisory_per_expiry": advisory,
             "signals_per_15m": int(recent), "payout": payout}
 
 
@@ -534,6 +543,7 @@ def build_dashboard(conn: sqlite3.Connection | None, active_id: int, timeframe: 
         "consensus": agreement,
         "gaps": _gap_telemetry(conn, active_id),
         "shadow": _shadow_block(conn, active_id, now_epoch),
+        "cadence": cadence_block(conn, now_epoch),
         "final_signal": {
             "direction": final_direction,
             "state": final_state,

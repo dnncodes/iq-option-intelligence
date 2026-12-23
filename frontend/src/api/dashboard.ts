@@ -39,8 +39,17 @@ export interface Payout {
   note: string
 }
 
+export interface Cadence {
+  cadence_seconds: number
+  last_emitted_at: string | null
+  last_tier: string | null
+  next_due_at: string | null
+  seconds_until_due: number | null
+}
+
 export interface Dashboard {
   payout?: Payout
+  cadence?: Cadence
   asset: {
     active_id: number
     category: string | null
@@ -118,6 +127,14 @@ function isPayout(v: unknown): v is Payout {
     ['live_feed', 'config_fallback', 'unverified'].includes(String(v.source))
 }
 
+function isCadence(v: unknown): v is Cadence {
+  return isObj(v) && isNum(v.cadence_seconds) &&
+    (v.last_emitted_at === null || typeof v.last_emitted_at === 'string') &&
+    (v.last_tier === null || typeof v.last_tier === 'string') &&
+    (v.next_due_at === null || typeof v.next_due_at === 'string') &&
+    (v.seconds_until_due === null || isNum(v.seconds_until_due))
+}
+
 function isDashboard(v: unknown): v is Dashboard {
   if (!isObj(v)) return false
   const { asset, feed, strategies, consensus, final_signal: fs, top_opportunities: top } = v
@@ -126,6 +143,7 @@ function isDashboard(v: unknown): v is Dashboard {
     isNumOrNull(feed.age_seconds) && isNum(feed.stale_after_seconds) &&
     (feed.clock_skew_seconds === undefined || isNum(feed.clock_skew_seconds)) &&
     (v.payout === undefined || isPayout(v.payout)) &&
+    (v.cadence === undefined || isCadence(v.cadence)) &&
     Array.isArray(strategies) && strategies.length === 7 && strategies.every(isStrategy) &&
     isObj(consensus) && isNum(consensus.available) && isNum(consensus.threshold) &&
     isNum(consensus.total_groups) &&

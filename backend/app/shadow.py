@@ -54,7 +54,8 @@ def run_pass(conn: sqlite3.Connection, asset_ids: list[int], threshold: int, now
     for asset_id in asset_ids:
         payload = build_dashboard(conn, asset_id, "M1", "3m", now, threshold)
         recorded += observe(conn, payload)
-    settled = shadow_store.settle_due(conn, now)
+    settled = sum(shadow_store.settle_due(conn, now, kind=kind)
+                  for kind in shadow_store.TABLES)
     return {"recorded": recorded, "settled": settled}
 
 

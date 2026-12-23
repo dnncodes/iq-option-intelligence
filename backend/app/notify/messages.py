@@ -30,6 +30,10 @@ def _fields(rows: list[tuple[str, str]]) -> list[str]:
     return [f"{label:<{width}}  {value}" for label, value in rows]
 
 
+VALIDATED_TAG = "[VALIDATED]"
+ADVISORY_TAG = "[ADVISORY \u2014 Best Available | Unvalidated]"
+
+
 def signal_message(*, instrument: str, strategy_name: str, direction: str,
                    expiry_seconds: int, signal_second: int, groups: str = "",
                    breakdown: tuple[str, ...] = ()) -> str:
@@ -37,7 +41,7 @@ def signal_message(*, instrument: str, strategy_name: str, direction: str,
     if groups:
         detail = [f"Groups     {groups}", *(f"  {line}" for line in breakdown), RULE]
     return "\n".join([
-        f"SIGNAL  {direction}",
+        f"SIGNAL  {direction}  {VALIDATED_TAG}",
         RULE,
         *_fields([
             ("Instrument", instrument),
@@ -79,3 +83,33 @@ def result_message(*, instrument: str, strategy_name: str, direction: str,
         lines += [RULE, note]
     lines += [RULE, NOT_A_GUARANTEE]
     return "\n".join(lines)
+
+
+def advisory_message(*, instrument: str, direction: str, expiry_seconds: int,
+                     signal_second: int, agreeing_groups: int, opposing_groups: int,
+                     total_groups: int, active_strategies: int, missing_gates: tuple[str, ...],
+                     tie_break: str | None, decided: int, required: int) -> str:
+    """Tier 2. Never says high-probability: the accuracy of an advisory is not known yet."""
+    missing = ", ".join(missing_gates) if missing_gates else "none"
+    vote = ("level vote, broken by strategy bias" if tie_break
+            else f"{agreeing_groups} agree, {opposing_groups} oppose")
+    return "\n".join([
+        f"SIGNAL  {direction}  {ADVISORY_TAG}",
+        RULE,
+        *_fields([
+            ("Instrument", instrument),
+            ("Strategy", "Best available across correlation groups"),
+            ("Expiry", f"{_minutes(expiry_seconds)}, from the next one-second bar"),
+            ("Signal bar", _utc(signal_second)),
+        ]),
+        RULE,
+        *_fields([
+            ("Groups", f"{vote} (of {total_groups}); {active_strategies} strategies active"),
+            ("Missing gates", missing),
+            ("Low conviction", "yes"),
+        ]),
+        RULE,
+        f"Win rate: not validated ({decided}/{required} decided trades).",
+        "This is the closest candidate, not a validated signal. Accuracy is unknown.",
+        "Not a guarantee. Trade only what you can afford to lose.",
+    ])

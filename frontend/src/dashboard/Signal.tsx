@@ -1,4 +1,4 @@
-import type { Dashboard } from '../api/dashboard'
+import type { Cadence, Dashboard } from '../api/dashboard'
 import { displaySymbol } from '../lib/symbol'
 import { balance, gaugeLabel } from '../lib/gauge'
 import { Panel } from '../ui/parts'
@@ -69,7 +69,25 @@ export function SignalPanel({ data }: { data: Dashboard }) {
         Groups: {c.buy} buy · {c.sell} sell · {c.neutral} neutral (of {c.total_groups} groups). Strategies: {c.available} of {c.total} available.
         Direction needs {c.threshold} independent groups agreeing (engulfing counts once). State: {c.state}{c.direction ? ` (${c.direction})` : ''}.
       </p>
+      <CadenceLine cadence={data.cadence} />
       <FinalSignal data={data} />
     </Panel>
+  )
+}
+
+function CadenceLine({ cadence }: { cadence?: Cadence }) {
+  if (!cadence) return null
+  if (cadence.last_emitted_at === null || cadence.last_tier === 'START') {
+    return (
+      <p className="center small-text" data-testid="cadence">
+        No signal emitted yet. {cadence.last_emitted_at ? `The timer started at ${cadence.last_emitted_at}. ` : ''}
+        Next advisory due by {cadence.next_due_at ?? 'the first live observation'}.
+      </p>
+    )
+  }
+  return (
+    <p className="center small-text" data-testid="cadence">
+      Last emitted {cadence.last_emitted_at} ({cadence.last_tier}). Next advisory due by {cadence.next_due_at}.
+    </p>
   )
 }

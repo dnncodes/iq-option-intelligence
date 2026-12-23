@@ -143,6 +143,11 @@ if ($Production -and -not (Test-Path (Join-Path $frontendDir "dist\index.html"))
     Pop-Location
     if (-not (Test-Path (Join-Path $frontendDir "dist\index.html"))) { throw "Frontend build failed." }
 }
+# Vite proxies /api to the backend. Start it only after the API answers, or the first
+# requests fail with ECONNREFUSED.
+if (-not $Production) {
+    if (-not (Wait-Until $apiUrl 30)) { Write-Host "Backend API has not answered yet; starting the frontend anyway. See $logDir\backend.err.log" -ForegroundColor Yellow }
+}
 $web = if ($Production) { $null } else { Start-Process -FilePath "cmd.exe" -ArgumentList "/c", "npm run dev" `
     -WorkingDirectory $frontendDir `
     -RedirectStandardOutput (Join-Path $logDir "frontend.log") `

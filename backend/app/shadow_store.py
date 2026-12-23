@@ -10,6 +10,7 @@ these counts for its `combined_sample` gate.
 
 from __future__ import annotations
 
+# ruff: noqa: S608 - SQL table names come only from TABLES, a fixed whitelist; no user input is interpolated.
 import sqlite3
 from datetime import UTC, datetime
 
@@ -19,6 +20,11 @@ from app.market.candles import SecondBar
 
 EXPIRIES: tuple[int, ...] = (180, 240, 300)
 MIN_DECIDED = 200  # the combined_sample gate: decided shadow trades needed at one expiry
+
+# Two ledgers that never share rows. "strict" feeds the combined_sample gate. "advisory" holds
+# the Tier 2 candidates and is never counted toward that gate. The name is fixed here, so the
+# SQL below never takes a table name from outside this module.
+TABLES = {"strict": "shadow_trades", "advisory": "shadow_advisory"}
 
 
 def breakeven(payout: float) -> float:
@@ -36,14 +42,15 @@ def wilson_lower(wins: int, decided: int) -> float:
 
 
 def record(conn: sqlite3.Connection, asset_id: int, direction: str, signal_second: int,
-           groups_json: str) -> int:
+           groups_json: str, kind: str = "strict") -> int:
     """Store one candidate for every expiry. Re-recording the same candidate inserts nothing."""
     if direction not in ("BUY", "SELL"):
         raise ValueError("direction must be BUY or SELL")
+    table = TABLES[kind]
     inserted = 0
     for expiry in EXPIRIES:
         cur = conn.execute(
-            """INSERT OR IGNORE INTO shadow_trades
+            f"""INSERT OR IGNORE INTO {table}
                (asset_id, direction, expiry_s, signal_second, groups_json)
                VALUES (?, ?, ?, ?, ?)""",
             (asset_id, direction, expiry, signal_second, groups_json),
@@ -63,14 +70,16 @@ def _bars(conn: sqlite3.Connection, asset_id: int, start: int, end: int) -> dict
                                  volume=None, phase=None) for r in rows}
 
 
-def settle_due(conn: sqlite3.Connection, now: int, grace_seconds: int = 600) -> int:
+def settle_due(conn: sqlite3.Connection, now: int, grace_seconds: int = 600,
+               kind: str = "strict") -> int:
     """Settle every open candidate whose expiry has passed. Returns how many were settled.
 
     A missing exit bar waits for `grace_seconds` before the candidate is closed as UNRESOLVED,
     so a late bar is not lost. UNRESOLVED never counts as decided.
     """
+    table = TABLES[kind]
     open_rows = conn.execute(
-        """SELECT shadow_id, asset_id, direction, expiry_s, signal_second FROM shadow_trades
+        f"""SELECT shadow_id, asset_id, direction, expiry_s, signal_second FROM {table}
            WHERE outcome IS NULL AND signal_second + 1 + expiry_s <= ?
            ORDER BY signal_second, shadow_id""",
         (now,),
@@ -85,7 +94,7 @@ def settle_due(conn: sqlite3.Connection, now: int, grace_seconds: int = 600) -> 
         entry = bars.get(signal_second + 1)
         exit_bar = bars.get(exit_second)
         conn.execute(
-            """UPDATE shadow_trades SET outcome = ?, entry_price = ?, settle_price = ?,
+            f"""UPDATE {table} SET outcome = ?, entry_price = ?, settle_price = ?,
                settle_second = ?, settled_at = ? WHERE shadow_id = ?""",
             (result.outcome.value, entry.open if entry else None,
              exit_bar.close if exit_bar else None, exit_second,
@@ -95,11 +104,13 @@ def settle_due(conn: sqlite3.Connection, now: int, grace_seconds: int = 600) -> 
     return settled
 
 
-def decided_counts(conn: sqlite3.Connection, asset_id: int, expiry: int) -> tuple[int, int]:
+def decided_counts(conn: sqlite3.Connection, asset_id: int, expiry: int,
+                   kind: str = "strict") -> tuple[int, int]:
     """(decided, wins) at one expiry. TIE and UNRESOLVED are not decided. Zero if no table."""
+    table = TABLES[kind]
     try:
         row = conn.execute(
-            """SELECT COUNT(*), COALESCE(SUM(outcome = 'WIN'), 0) FROM shadow_trades
+            f"""SELECT COUNT(*), COALESCE(SUM(outcome = 'WIN'), 0) FROM {table}
                WHERE asset_id = ? AND expiry_s = ? AND outcome IN ('WIN', 'LOSS')""",
             (asset_id, expiry),
         ).fetchone()
@@ -108,14 +119,15 @@ def decided_counts(conn: sqlite3.Connection, asset_id: int, expiry: int) -> tupl
     return int(row[0]), int(row[1])
 
 
-def stats(conn: sqlite3.Connection, asset_id: int, payout: float) -> dict[int, dict[str, float]]:
+def stats(conn: sqlite3.Connection, asset_id: int, payout: float,
+          kind: str = "strict") -> dict[int, dict[str, float]]:
     """Per-expiry progress and results, with the breakeven win rate for the given payout."""
     out: dict[int, dict[str, float]] = {}
     for expiry in EXPIRIES:
-        decided, wins = decided_counts(conn, asset_id, expiry)
+        decided, wins = decided_counts(conn, asset_id, expiry, kind)
         try:
             pending = conn.execute(
-                "SELECT COUNT(*) FROM shadow_trades WHERE asset_id = ? AND expiry_s = ? "
+                f"SELECT COUNT(*) FROM {TABLES[kind]} WHERE asset_id = ? AND expiry_s = ? "
                 "AND outcome IS NULL", (asset_id, expiry)).fetchone()[0]
         except sqlite3.OperationalError:
             pending = 0  # the migration has not run yet
