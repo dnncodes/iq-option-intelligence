@@ -48,17 +48,33 @@ $python      = Join-Path $backendDir ".venv\Scripts\python.exe"
 $apiUrl      = "http://127.0.0.1:8000/api/health"
 $webUrl      = if ($Production) { "http://127.0.0.1:8000/" } else { "http://localhost:5173/" }
 
+# Returns the process with this PID only when it is still a process started from this project.
+# Windows reuses PIDs, so a stale entry in pids.json can name an unrelated program; that one is left alone.
+function Get-ProjectProcess($id) {
+    if (-not $id) { return $null }
+    $proc = Get-CimInstance Win32_Process -Filter "ProcessId=$id" -ErrorAction SilentlyContinue
+    if ($proc -and $proc.CommandLine -and
+        $proc.CommandLine.IndexOf($root, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+        return $proc
+    }
+    return $null
+}
+
 function Stop-Services {
     if (-not (Test-Path $pidFile)) { Write-Host "Nothing to stop."; return }
     $saved = Get-Content $pidFile -Raw | ConvertFrom-Json
     # The disk guard is last: it runs this script itself, so it stops everything before itself.
-foreach ($name in "paper", "notifier", "emitter", "shadow", "recorder", "backend", "frontend", "guard") {
+    foreach ($name in "paper", "notifier", "emitter", "shadow", "recorder", "backend", "frontend", "guard") {
         $id = $saved.$name
         if (-not $id) { continue }
-        # /T stops the whole process tree; /F forces it. A missing process is not an error.
-        try { & taskkill.exe /PID $id /T /F *> $null } catch { }
+        if (-not (Get-ProjectProcess $id)) {
+            Write-Host "$name was not running (PID $id); nothing stopped"
+            continue
+        }
+        # /T stops the whole process tree; /F forces it.
+        & taskkill.exe /PID $id /T /F *> $null
         if ($LASTEXITCODE -eq 0) { Write-Host "Stopped $name (PID $id)" }
-        else { Write-Host "$name was not running (PID $id)" }
+        else { Write-Host "$name could not be stopped (PID $id)" -ForegroundColor Yellow }
     }
     Remove-Item $pidFile -Force
 }
@@ -86,8 +102,15 @@ if (-not (Test-Path (Join-Path $frontendDir "node_modules"))) {
     throw "Frontend is not set up. Run: cd frontend; npm install"
 }
 if (Test-Path $pidFile) {
-    Write-Host "Already running. Stop it first with: .\scripts\dev.ps1 -Stop" -ForegroundColor Red
-    exit 1  # not a throw: the trap below would stop the services that are running
+    $recorded = Get-Content $pidFile -Raw | ConvertFrom-Json
+    $live = @($recorded.PSObject.Properties | Where-Object { Get-ProjectProcess $_.Value })
+    if ($live.Count -gt 0) {
+        Write-Host "Already running. Stop it first with: .\scripts\dev.ps1 -Stop" -ForegroundColor Red
+        exit 1  # not a throw: the trap below would stop the services that are running
+    }
+    # Every recorded process has exited: the file is left over from a run that ended.
+    Write-Host "Removing stale .run\pids.json: none of its processes is still running." -ForegroundColor Yellow
+    Remove-Item $pidFile -Force
 }
 if ($Record) {
     # Check that the key is present without printing its value.

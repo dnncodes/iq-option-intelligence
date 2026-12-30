@@ -58,6 +58,14 @@ plus `pip-audit` on every pull request.
 3. Run `.\scripts\deploy-check.ps1`, then start the app with `.\scripts\dev.ps1 -Production`
    (add `-Record` to record live bars). It runs one hidden API process that serves the built
    dashboard at http://127.0.0.1:8000, and `.\scripts\dev.ps1 -Stop` stops it. Logs are in `.run\logs`.
+   If the launcher refuses to start:
+   - `Already running` means a process recorded in `.run\pids.json` is still alive. Run `-Stop` first.
+     If every recorded process has exited, the file is stale and the next start removes it.
+   - `Port 8000 is already in use by PID n` means another process holds the port. `-Stop` does not
+     stop it, because the launcher did not start it. Check what it is, then stop it yourself with
+     `taskkill /PID n /T /F`.
+   - `-Stop` only stops a recorded PID that is still a process from this project folder. A PID that
+     Windows has reused for another program is left alone.
 4. Fetch history (section 6), then run the emitter once so the dashboard has a current candidate.
 5. Run the API as a service (Windows service or scheduled task, or `systemd` on Linux) so it
    restarts after a reboot. Keep `LOG_LEVEL=INFO`.
@@ -70,10 +78,24 @@ plus `pip-audit` on every pull request.
 
 ## 5. Telegram notifier
 
-`python -m app.notify --check` confirms the bot token and posts nothing. With
-`TELEGRAM_ENABLED=false` the notifier is a dry run. Set it to `true` only when the chat id is
+`python -m app.notify --check` confirms the bot token and posts nothing. It does not test the chat id.
+With `TELEGRAM_ENABLED=false` the notifier is a dry run. Set it to `true` only when the chat id is
 correct, because a posted message cannot be recalled. The History page lists what the notifier
 has posted and how each signal resolved, so it stays empty until the first post.
+
+`TELEGRAM_MODE` chooses what is posted:
+
+- `off`: nothing is posted.
+- `validated_only`: only the Tier 1 signal, when every gate passes on a live feed. Tagged `[VALIDATED]`.
+- `guaranteed_15m`: Tier 1 as above, plus a Tier 2 advisory when 14 minutes pass on a live feed with
+  no Tier 1 signal. Tagged `[ADVISORY — Best Available | Unvalidated]`, with its missing gates and
+  `win rate: not validated`. An advisory is posted only when a strategy gives a direction. Otherwise
+  the log says "no directional evidence" and the timer keeps running.
+
+If the notifier log shows `chat not found`, the chat id is wrong or the bot is not a member of that
+chat. The token is fine. Add the bot to the chat, send it a message there, and correct
+`TELEGRAM_CHAT_ID`. Each advisory window makes three attempts, then records FAILED and waits for the
+next window. A missed window is not retried.
 
 ## 6. Data and refreshing it
 
