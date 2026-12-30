@@ -159,6 +159,21 @@ def test_guaranteed_mode_emits_an_advisory_on_the_fourteen_minute_timer(tmp_path
     conn.close()
 
 
+def test_no_evidence_warning_is_logged_once_per_due_window(tmp_path, caplog):
+    conn = make_db(tmp_path)
+    clock = {"now": T0}
+    n, current = notifier(conn, FakeSender(), "guaranteed_15m", clock)
+    current["payload"] = payload(buy=0, sell=0, gates_failing=("coverage",))
+    n.step()  # starts the timer
+    caplog.set_level("WARNING", logger="app.notify.service")
+    clock["now"] = T0 + CADENCE_SECONDS
+    for _ in range(5):  # the notifier polls every few seconds while the window stays due
+        n.step()
+    warnings = [r for r in caplog.records if "no directional evidence" in r.getMessage()]
+    assert len(warnings) == 1
+    conn.close()
+
+
 def test_advisory_never_writes_the_strict_ledger(tmp_path):
     conn = make_db(tmp_path)
     clock = {"now": T0}

@@ -108,6 +108,9 @@ class Notifier:
         self._advisory_failures = 0
         # Guards a resend if the database write fails after a successful send.
         self._advisory_sent_at: int | None = None
+        # The timer value whose "no directional evidence" warning was already logged, so a
+        # due window is reported once rather than on every poll.
+        self._idle_logged_for: int | None = None
 
     @property
     def live(self) -> bool:
@@ -171,9 +174,11 @@ class Notifier:
             return []  # already sent this window in this process
         candidate = advisory_due(snap, last[0], now)
         if candidate is None:
-            if now - last[0] >= CADENCE_SECONDS:
-                # Due, but nothing to report: no strategy has a direction. Logged, never invented.
+            if now - last[0] >= CADENCE_SECONDS and self._idle_logged_for != last[0]:
+                # Due, but nothing to report: no strategy has a direction. Logged once per window,
+                # never invented.
                 logger.warning("advisory due but no directional evidence; timer keeps running")
+                self._idle_logged_for = last[0]
             return []
         text = self._advisory_text(candidate, snap)
         return self._deliver_advisory(now, candidate, snap, text)
